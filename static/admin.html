@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>GameVault Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Teko:wght@600;700&display=swap" rel="stylesheet">
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getFirestore,collection,getDocs,query,orderBy,doc,updateDoc}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const FC={apiKey:"AIzaSyDRBFk4IgH6-SY7hCwTCc5tNNqjQgAQjFQ",authDomain:"gamepro-8e899.firebaseapp.com",projectId:"gamepro-8e899",storageBucket:"gamepro-8e899.firebasestorage.app",messagingSenderId:"725021995564",appId:"1:725021995564:web:cbddba317aca07a47fd789"};
+const app=initializeApp(FC);
+const db=getFirestore(app);
+window._fbAdmin={db,collection,getDocs,query,orderBy,doc,updateDoc};
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#07070f;font-family:'Nunito',sans-serif;color:#e2e8f0;min-height:100vh}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:#7c3aed55;border-radius:4px}
+input,textarea,select,button{font-family:'Nunito',sans-serif}
+input::placeholder,textarea::placeholder{color:#374151}
+input:focus,textarea:focus,select:focus{outline:none;border-color:#7c3aed88!important}
+button{cursor:pointer;transition:opacity .18s}button:hover{opacity:.88}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.fi{animation:fadeIn .28s ease}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script type="text/babel">
+const {useState,useEffect,useRef,useCallback}=React;
+const BADGE_C={HOT:'#ef4444',FEATURED:'#8b5cf6',RARE:'#3b82f6',NEW:'#10b981',TRENDING:'#f97316',LEGENDARY:'#f59e0b',SOLD:'#6b7280'};
+const GC={freefire:'#ff6b35',bgmi:'#00bfff'};
+const GL={freefire:'Free Fire MAX',bgmi:'BGMI'};
+const BADGES=['','HOT','FEATURED','RARE','NEW','TRENDING','LEGENDARY','SOLD'];
+
+// Admin token stored after login
+const getToken=()=>localStorage.getItem('gv_admin_token')||'';
+const authH=()=>({'Content-Type':'application/json','X-Admin-Token':getToken()});
+const authHUpload=()=>({'X-Admin-Token':getToken()});
+
+const api={
+  get:async u=>{const r=await fetch(u,{headers:{'X-Admin-Token':getToken()}});return r.json()},
+  post:async(u,b)=>{const r=await fetch(u,{method:'POST',headers:authH(),body:JSON.stringify(b)});return r.json()},
+  put:async(u,b)=>{const r=await fetch(u,{method:'PUT',headers:authH(),body:JSON.stringify(b)});return r.json()},
+  del:async u=>{const r=await fetch(u,{method:'DELETE',headers:{'X-Admin-Token':getToken()}});return r.json()},
+  upload:async(u,fd)=>{const r=await fetch(u,{method:'POST',headers:authHUpload(),body:fd});return r.json()},
+};
+
+const IS={width:'100%',background:'#0c0c1e',border:'1.5px solid #1e1e38',borderRadius:10,padding:'10px 13px',color:'#e2e8f0',fontSize:13};
+const SS={...IS,cursor:'pointer'};
+const TA={...IS,resize:'vertical',minHeight:80};
+
+function Lbl({c}){return<div style={{fontSize:10,fontWeight:800,color:'#6b7280',letterSpacing:1.2,marginBottom:5,textTransform:'uppercase'}}>{c}</div>}
+function F({label,value,onChange,placeholder,type='text',min,max,step}){return<div style={{marginBottom:12}}><Lbl c={label}/><input type={type} value={value||''} onChange={onChange} placeholder={placeholder} min={min} max={max} step={step} style={IS}/></div>}
+function SF({label,value,onChange,options}){return<div style={{marginBottom:12}}><Lbl c={label}/><select value={value||''} onChange={onChange} style={SS}>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>}
+function TF({label,value,onChange,placeholder,rows=3}){return<div style={{marginBottom:12}}><Lbl c={label}/><textarea value={value||''} onChange={onChange} placeholder={placeholder} rows={rows} style={TA}/></div>}
+function Tog({value,onChange,label}){return(
+  <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:12,cursor:'pointer'}} onClick={()=>onChange(!value)}>
+    <div style={{width:42,height:24,borderRadius:12,position:'relative',flexShrink:0,background:value?'linear-gradient(90deg,#7c3aed,#a855f7)':'#1a1a30',border:'1.5px solid #ffffff0f',transition:'background .25s'}}>
+      <div style={{position:'absolute',top:3,left:value?20:3,width:16,height:16,borderRadius:'50%',background:'#fff',transition:'left .25s'}}/>
+    </div>
+    <span style={{fontSize:13,color:'#9ca3af',fontWeight:600,userSelect:'none'}}>{label}</span>
+  </div>
+)}
+function Btn({children,onClick,col='purple',style={},disabled=false}){
+  const BG={purple:'linear-gradient(135deg,#7c3aed,#a855f7)',green:'linear-gradient(135deg,#059669,#10b981)',red:'#ef444418',ghost:'#ffffff0a',orange:'linear-gradient(135deg,#c2410c,#f97316)',blue:'linear-gradient(135deg,#1d4ed8,#3b82f6)'};
+  const TC={purple:'#fff',green:'#fff',red:'#ef4444',ghost:'#9ca3af',orange:'#fff',blue:'#fff'};
+  const BC={red:'1px solid #ef444430',ghost:'1px solid #ffffff10'};
+  return<button onClick={onClick} disabled={disabled} style={{background:BG[col],border:BC[col]||'none',borderRadius:10,padding:'9px 18px',color:TC[col],fontWeight:800,fontSize:13,cursor:disabled?'not-allowed':'pointer',opacity:disabled?.5:1,...style}}>{children}</button>
+}
+function Spin(){return<span style={{display:'inline-block',width:14,height:14,border:'2px solid #ffffff30',borderTop:'2px solid #fff',borderRadius:'50%',animation:'spin .7s linear infinite',verticalAlign:'middle',marginRight:6}}/>}
+function GChip({game}){return<span style={{background:GC[game]+'22',color:GC[game],border:`1px solid ${GC[game]}40`,fontSize:9,fontWeight:800,padding:'2px 7px',borderRadius:5,textTransform:'uppercase'}}>{GL[game]}</span>}
+function BChip({badge}){if(!badge)return null;return<span style={{background:BADGE_C[badge]||'#374151',color:'#fff',fontSize:9,fontWeight:900,padding:'2px 7px',borderRadius:5,textTransform:'uppercase'}}>{badge}</span>}
+
+// ─── IMAGE UPLOADER ───────────────────────────────────────────────────────────
+function ImageUploader({images,onChange}){
+  const [uploading,setUploading]=useState(false);
+  const [drag,setDrag]=useState(false);
+  const ref=useRef();
+  const uploadFiles=async files=>{
+    if(!files?.length)return;
+    setUploading(true);
+    const urls=[];
+    for(const file of Array.from(files)){
+      if(!file.type.startsWith('image/'))continue;
+      if(file.size>10*1024*1024){alert(`${file.name} too large (max 10MB)`);continue;}
+      const fd=new FormData();fd.append('file',file);
+      const r=await api.upload('/api/upload/image',fd);
+      if(r.success)urls.push(r.url);else alert('Upload failed: '+r.error);
+    }
+    setUploading(false);
+    if(urls.length)onChange([...(images||[]),...urls]);
+  };
+  const removeImg=async(url,i)=>{
+    const fn=url.split('/').pop();
+    try{await api.post('/api/upload/delete',{filename:fn,folder:'images'});}catch{}
+    onChange((images||[]).filter((_,j)=>j!==i));
+  };
+  return(
+    <div style={{marginBottom:16}}>
+      <Lbl c="Product Images (max 10MB each)"/>
+      <div onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={()=>setDrag(false)}
+        onDrop={e=>{e.preventDefault();setDrag(false);uploadFiles(e.dataTransfer.files)}}
+        onClick={()=>ref.current?.click()}
+        style={{border:`2px dashed ${drag?'#a855f7':'#1e1e38'}`,borderRadius:12,padding:'20px 16px',textAlign:'center',cursor:'pointer',background:drag?'#7c3aed10':'#0c0c1e',transition:'all .2s',marginBottom:10}}>
+        <input ref={ref} type="file" accept="image/*" multiple style={{display:'none'}} onChange={e=>uploadFiles(e.target.files)}/>
+        {uploading?<div style={{color:'#a855f7',fontSize:13,fontWeight:700}}><Spin/>Uploading...</div>
+          :<div><div style={{fontSize:28,marginBottom:5}}>📷</div><div style={{fontSize:12,fontWeight:800,color:'#6b7280'}}>Click or drag & drop</div><div style={{fontSize:10,color:'#374151',marginTop:2}}>PNG · JPG · WEBP · Max 10MB each</div></div>}
+      </div>
+      {(images||[]).length>0&&<div style={{display:'grid',gridTemplateColumns:'repeat(5,1fr)',gap:7}}>
+        {images.map((url,i)=>(
+          <div key={i} style={{position:'relative',borderRadius:8,overflow:'hidden',aspectRatio:'1',background:'#0a0a18'}}>
+            <img src={url} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}} onError={e=>e.target.style.opacity='.2'}/>
+            <button onClick={()=>removeImg(url,i)} style={{position:'absolute',top:2,right:2,width:18,height:18,background:'#ef4444cc',border:'none',borderRadius:'50%',color:'#fff',fontSize:10,cursor:'pointer',padding:0,display:'flex',alignItems:'center',justifyContent:'center'}}>✕</button>
+            {i===0&&<div style={{position:'absolute',bottom:2,left:2,background:'#7c3aed',color:'#fff',fontSize:7,fontWeight:800,padding:'1px 4px',borderRadius:3}}>MAIN</div>}
+          </div>
+        ))}
+      </div>}
+    </div>
+  );
+}
+
+// ─── VIDEO UPLOADER ───────────────────────────────────────────────────────────
+function VideoUploader({videoUrl,telegramVideo,onVideoChange,onTgChange}){
+  const [uploading,setUploading]=useState(false);
+  const [tab,setTab]=useState(telegramVideo?'tg':'upload');
+  const ref=useRef();
+  const uploadVideo=async files=>{
+    if(!files?.length)return;
+    const file=files[0];
+    if(file.size>100*1024*1024){alert('Video too large (max 100MB)');return;}
+    setUploading(true);
+    const fd=new FormData();fd.append('file',file);
+    const r=await api.upload('/api/upload/video',fd);
+    if(r.success)onVideoChange(r.url);else alert('Upload failed: '+r.error);
+    setUploading(false);
+  };
+  const removeVideo=async()=>{
+    if(videoUrl){const fn=videoUrl.split('/').pop();try{await api.post('/api/upload/delete',{filename:fn,folder:'videos'});}catch{}}
+    onVideoChange('');
+  };
+  return(
+    <div style={{marginBottom:16}}>
+      <Lbl c="Video Proof"/>
+      <div style={{display:'flex',gap:4,background:'#0c0c1e',borderRadius:10,padding:3,marginBottom:10}}>
+        {[['upload','📁 Upload'],['tg','📱 Telegram Link']].map(([id,lbl])=>(
+          <button key={id} onClick={()=>setTab(id)} style={{flex:1,background:tab===id?'linear-gradient(135deg,#7c3aed,#a855f7)':'transparent',border:'none',borderRadius:8,padding:'7px 0',color:tab===id?'#fff':'#6b7280',fontSize:12,fontWeight:800}}>{lbl}</button>
+        ))}
+      </div>
+      {tab==='upload'&&(videoUrl
+        ?<div style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:12,padding:12}}>
+          <div style={{fontSize:12,fontWeight:800,color:'#e2e8f0',marginBottom:7}}>🎥 Video uploaded ✅</div>
+          <video src={videoUrl} controls style={{width:'100%',borderRadius:8,marginBottom:8}}/>
+          <Btn col="red" onClick={removeVideo}>🗑 Remove</Btn>
+        </div>
+        :<div onClick={()=>ref.current?.click()} style={{border:'2px dashed #1e1e38',borderRadius:12,padding:'20px 16px',textAlign:'center',cursor:'pointer',background:'#0c0c1e'}}>
+          <input ref={ref} type="file" accept="video/*" style={{display:'none'}} onChange={e=>uploadVideo(e.target.files)}/>
+          {uploading?<div style={{color:'#a855f7',fontSize:13,fontWeight:700}}><Spin/>Uploading...</div>
+            :<div><div style={{fontSize:28,marginBottom:5}}>🎬</div><div style={{fontSize:12,fontWeight:800,color:'#6b7280'}}>Click to upload video</div><div style={{fontSize:10,color:'#374151',marginTop:2}}>MP4 · MOV · AVI · Max 100MB</div></div>}
+        </div>
+      )}
+      {tab==='tg'&&<div>
+        <input value={telegramVideo||''} onChange={e=>onTgChange(e.target.value)} placeholder="https://t.me/..." style={IS}/>
+        {telegramVideo&&<a href={telegramVideo} target="_blank" rel="noreferrer" style={{display:'inline-block',marginTop:6,color:'#3b82f6',fontSize:12,fontWeight:700}}>🔗 Preview →</a>}
+      </div>}
+    </div>
+  );
+}
+
+// ─── PRODUCT FORM ─────────────────────────────────────────────────────────────
+const EMPTY={id:null,game:'freefire',type:'id',title:'',price:'',originalPrice:'',level:'',rank:'',skins:'',elitePass:false,seller:'',sellerRating:'4.5',views:'0',badge:'',images:[],videoUrl:'',telegramVideo:'',youtubeUrl:'',tags:'',description:'',status:'active',featured:false,server:'India',uid:''};
+
+function ProductForm({init,onSave,onCancel,saving}){
+  const [f,setF]=useState({...EMPTY,...init});
+  const up=(k,v)=>setF(x=>({...x,[k]:v}));
+  const save=()=>{
+    if(!f.title.trim()){alert('Title required');return;}
+    if(!f.price){alert('Price required');return;}
+    onSave(f);
+  };
+  return(
+    <div>
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'0 24px'}}>
+        <div>
+          <SF label="Game" value={f.game} onChange={e=>up('game',e.target.value)} options={[['freefire','Free Fire MAX'],['bgmi','BGMI']]}/>
+          <SF label="Type" value={f.type} onChange={e=>up('type',e.target.value)} options={[['id','Account / ID'],['file','Config / File']]}/>
+          <F label="Title *" value={f.title} onChange={e=>up('title',e.target.value)} placeholder="e.g. Heroic FF MAX with Elite Pass"/>
+          <F label="Seller Name" value={f.seller} onChange={e=>up('seller',e.target.value)} placeholder="username"/>
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+            <F label="Price ₹ *" type="number" value={f.price} onChange={e=>up('price',e.target.value)} placeholder="1499"/>
+            <F label="Original ₹" type="number" value={f.originalPrice} onChange={e=>up('originalPrice',e.target.value)} placeholder="2500"/>
+          </div>
+          {f.type==='id'&&<>
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+              <F label="Level" value={f.level} onChange={e=>up('level',e.target.value)} placeholder="72"/>
+              <F label="Rank" value={f.rank} onChange={e=>up('rank',e.target.value)} placeholder="Diamond III"/>
+              <F label="Skins Count" value={f.skins} onChange={e=>up('skins',e.target.value)} placeholder="84"/>
+              <F label="UID" value={f.uid} onChange={e=>up('uid',e.target.value)} placeholder="123456789"/>
+            </div>
+            <F label="Server" value={f.server} onChange={e=>up('server',e.target.value)} placeholder="India"/>
+            <Tog value={f.elitePass} onChange={v=>up('elitePass',v)} label="Has Elite Pass / Royal Pass"/>
+          </>}
+          <F label="Tags (comma separated)" value={f.tags} onChange={e=>up('tags',e.target.value)} placeholder="Heroic,Chrono,Elite Pass"/>
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+            <F label="Seller Rating" type="number" min="0" max="5" step="0.1" value={f.sellerRating} onChange={e=>up('sellerRating',e.target.value)}/>
+            <F label="Views" type="number" value={f.views} onChange={e=>up('views',e.target.value)}/>
+          </div>
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+            <SF label="Badge" value={f.badge} onChange={e=>up('badge',e.target.value)} options={BADGES.map(b=>[b,b||'No Badge'])}/>
+            <SF label="Status" value={f.status} onChange={e=>up('status',e.target.value)} options={[['active','✅ Active'],['pending','⏳ Pending'],['sold','🔴 Sold'],['hidden','🙈 Hidden']]}/>
+          </div>
+          <TF label="Description" value={f.description} onChange={e=>up('description',e.target.value)} placeholder="Full details..." rows={4}/>
+          <Tog value={f.featured} onChange={v=>up('featured',v)} label="📌 Pin to Featured"/>
+        </div>
+        <div>
+          <ImageUploader images={f.images||[]} onChange={imgs=>up('images',imgs)}/>
+          <VideoUploader videoUrl={f.videoUrl||''} telegramVideo={f.telegramVideo||''} onVideoChange={v=>up('videoUrl',v)} onTgChange={v=>up('telegramVideo',v)}/>
+          <F label="🎥 YouTube Video URL (Product page pe dikhega)" value={f.youtubeUrl||''} onChange={e=>up('youtubeUrl',e.target.value)} placeholder="https://youtube.com/watch?v=... ya https://youtu.be/..."/>
+        </div>
+      </div>
+      <div style={{display:'flex',gap:10,marginTop:14,paddingTop:14,borderTop:'1px solid #1e1e38'}}>
+        <Btn style={{flex:2,padding:'12px 0'}} onClick={save} disabled={saving}>{saving?<><Spin/>Saving...</>:(init?.id?'💾 Save Changes':'➕ Create Listing')}</Btn>
+        <Btn col="ghost" style={{flex:1,padding:'12px 0'}} onClick={onCancel} disabled={saving}>Cancel</Btn>
+      </div>
+    </div>
+  );
+}
+
+// ─── ORDERS TAB ───────────────────────────────────────────────────────────────
+function OrdersTab(){
+  const [orders,setOrders]=useState([]);
+  const [fbOrders,setFbOrders]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [filter,setFilter]=useState('all');
+  const [search,setSearch]=useState('');
+  const [editing,setEditing]=useState(null);
+  const [saving,setSaving]=useState(false);
+  const [view,setView]=useState('backend'); // 'backend' | 'firebase'
+
+  // Load backend orders
+  const loadBackend=useCallback(async(f,s)=>{
+    setLoading(true);
+    try{
+      const r=await api.get('/api/admin/orders?status='+(f||'all')+(s?'&q='+encodeURIComponent(s):''));
+      if(r.success)setOrders(r.orders);
+    }catch(e){console.error(e);}
+    setLoading(false);
+  },[]);
+
+  useEffect(()=>{if(view==='backend')loadBackend(filter,search);},[view,filter,search,loadBackend]);
+
+  // Load Firebase orders
+  const loadFirebase=async()=>{
+    setLoading(true);
+    try{
+      const {db,collection,getDocs,query:q,orderBy}=window._fbAdmin;
+      let snap;
+      try{snap=await getDocs(q(collection(db,'orders'),orderBy('createdAt','desc')));}
+      catch{snap=await getDocs(collection(db,'orders'));} // fallback if index missing
+      const docs=snap.docs.map(d=>({fbId:d.id,...d.data()}));
+      docs.sort((a,b)=>{const ta=a.createdAt?.toDate?a.createdAt.toDate().getTime():0;const tb=b.createdAt?.toDate?b.createdAt.toDate().getTime():0;return tb-ta;});
+      setFbOrders(docs);
+    }catch(e){alert('Firebase error: '+e.message+'. Firestore rules check karo.');}
+    setLoading(false);
+  };
+
+  useEffect(()=>{if(view==='firebase')loadFirebase();},[view]);
+
+  // Update order status
+  const updateOrder=async(id,data)=>{
+    setSaving(true);
+    try{
+      const r=await api.put('/api/admin/orders/'+id,data);
+      if(r.success){setEditing(null);loadBackend(filter,search);}
+      else alert('Save failed: '+(r.error||'Unknown error'));
+    }catch(e){alert('Network error');}
+    setSaving(false);
+  };
+
+  const SC={pending:'#fbbf24',payment_received:'#3b82f6',verified:'#a855f7',processing:'#8b5cf6',delivered:'#10b981',cancelled:'#ef4444'};
+  const SL={pending:'Pending',payment_received:'Payment Rcvd',verified:'Verified',processing:'Processing',delivered:'Delivered',cancelled:'Cancelled'};
+  const getStatusLabel=(o)=>o.orderStatus==='pending'&&o.paymentStatus==='submitted'?'UTR Submitted':SL[o.orderStatus]||o.orderStatus;
+  const getStatusColor=(o)=>o.orderStatus==='pending'&&o.paymentStatus==='submitted'?'#f97316':SC[o.orderStatus]||'#374151';
+
+  return(
+    <div>
+      {/* View Switcher */}
+      <div style={{display:'flex',background:'#0c0c1e',borderRadius:10,padding:4,marginBottom:16,maxWidth:480}}>
+        {[['backend','🗄️ All Orders'],['firebase','🔥 Firebase (with ID Proofs)']].map(([id,lbl])=>(
+          <button key={id} onClick={()=>setView(id)} style={{flex:1,background:view===id?'linear-gradient(135deg,#7c3aed,#a855f7)':'transparent',border:'none',borderRadius:8,padding:'8px 0',color:view===id?'#fff':'#6b7280',fontSize:12,fontWeight:800}}>{lbl}</button>
+        ))}
+      </div>
+
+      {/* ── BACKEND VIEW ── */}
+      {view==='backend'&&<>
+        <div style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:12,alignItems:'center'}}>
+          {[['all','All'],['utr_submitted','🔔 UTR Submitted'],['pending','Pending'],['payment_received','Payment Rcvd'],['verified','Verified'],['delivered','Delivered'],['cancelled','Cancelled']].map(([v,l])=>(
+            <button key={v} onClick={()=>setFilter(v)} style={{background:filter===v?'linear-gradient(135deg,#7c3aed,#a855f7)':'#0c0c1e',border:`1px solid ${filter===v?'#7c3aed':'#1e1e38'}`,borderRadius:8,padding:'5px 12px',color:filter===v?'#fff':'#6b7280',fontSize:11,fontWeight:800}}>{l}</button>
+          ))}
+          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍 Search orders..." style={{...IS,flex:1,minWidth:140,padding:'6px 10px'}}/>
+          <button onClick={()=>loadBackend(filter,search)} style={{background:'#7c3aed20',border:'1px solid #7c3aed44',borderRadius:8,padding:'5px 12px',color:'#a855f7',fontSize:11,fontWeight:800}}>🔄</button>
+        </div>
+
+        {/* Edit Panel */}
+        {editing&&(
+          <div className="fi" style={{background:'#0c0c1e',border:'1px solid #7c3aed33',borderRadius:14,padding:20,marginBottom:16}}>
+            <div style={{fontSize:15,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5,marginBottom:14}}>✏️ UPDATE ORDER: {editing.orderNumber}</div>
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14,marginBottom:12}}>
+              <SF label="Order Status" value={editing.orderStatus||'pending'} onChange={e=>setEditing(x=>({...x,orderStatus:e.target.value}))}
+                options={[['pending','⏳ Pending'],['payment_received','💰 Payment Received'],['verified','✔️ Payment Verified'],['processing','⚙️ Processing'],['delivered','✅ Delivered'],['cancelled','❌ Cancelled']]}/>
+              <SF label="Payment Status" value={editing.paymentStatus||'pending'} onChange={e=>setEditing(x=>({...x,paymentStatus:e.target.value}))}
+                options={[['pending','Pending'],['submitted','Submitted'],['verified','Verified'],['failed','Failed']]}/>
+            </div>
+            <TF label="Admin Note (buyer ko dikhega)" value={editing.adminNote||''} onChange={e=>setEditing(x=>({...x,adminNote:e.target.value}))} placeholder="e.g. Account deliver kar diya gaya. Please confirm receipt."/>
+            <div style={{display:'flex',gap:10}}>
+              <Btn style={{flex:2,padding:'11px 0'}} onClick={()=>updateOrder(editing.id,{orderStatus:editing.orderStatus,paymentStatus:editing.paymentStatus,adminNote:editing.adminNote})} disabled={saving}>{saving?<><Spin/>Saving...</>:'💾 Save Update'}</Btn>
+              <Btn col="ghost" style={{flex:1,padding:'11px 0'}} onClick={()=>setEditing(null)}>Cancel</Btn>
+            </div>
+          </div>
+        )}
+
+        {loading?<div style={{textAlign:'center',padding:40,color:'#6b7280'}}><div style={{width:32,height:32,border:'3px solid #1e1e38',borderTop:'3px solid #a855f7',borderRadius:'50%',animation:'spin .8s linear infinite',margin:'0 auto 10px'}}/> Loading...</div>
+          :orders.length===0?<div style={{textAlign:'center',padding:40,color:'#374151',fontSize:13}}>No orders found</div>:null}
+
+        <div style={{display:'grid',gap:10}}>
+          {orders.map(o=>(
+            <div key={o.id} style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:14,padding:'14px 16px',borderLeft:`3px solid ${getStatusColor(o)}`}}>
+              <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',marginBottom:9,flexWrap:'wrap',gap:6}}>
+                <div>
+                  <div style={{fontSize:13,fontWeight:900,color:'#a855f7',fontFamily:"'Teko',sans-serif",letterSpacing:.5}}>{o.orderNumber}</div>
+                  <div style={{fontSize:10,color:'#4b5563'}}>{(o.createdAt||'').split('T')[0]}</div>
+                </div>
+                <span style={{background:getStatusColor(o)+'22',color:getStatusColor(o),border:`1px solid ${getStatusColor(o)}44`,fontSize:10,fontWeight:800,padding:'3px 9px',borderRadius:6}}>{getStatusLabel(o)}</span>
+              </div>
+              <div style={{fontSize:14,fontWeight:700,color:'#e2e8f0',marginBottom:10}}>{o.productTitle}</div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:8,marginBottom:10}}>
+                {[['Amount','₹'+Number(o.productPrice||0).toLocaleString()],['Buyer',(o.buyerName||'')+' · '+(o.buyerMobile||'')],['Method',(o.paymentMethod||'').toUpperCase()]].map(([k,v])=>(
+                  <div key={k} style={{background:'#ffffff06',borderRadius:8,padding:'7px 10px'}}>
+                    <div style={{fontSize:9,color:'#4b5563',fontWeight:800,marginBottom:2}}>{k}</div>
+                    <div style={{fontSize:11,fontWeight:700,color:'#e2e8f0'}}>{v}</div>
+                  </div>
+                ))}
+              </div>
+              {o.utrNumber&&<div style={{background:'#10b98118',border:'1px solid #10b98130',borderRadius:8,padding:'8px 12px',marginBottom:10,display:'flex',alignItems:'center',gap:8}}>
+                <span style={{fontSize:10,color:'#6b7280',fontWeight:700}}>UTR / TxID:</span>
+                <span style={{fontSize:13,fontWeight:900,color:'#10b981',fontFamily:'monospace'}}>{o.utrNumber}</span>
+              </div>}
+              {o.idProofUrl&&<div style={{background:'#05966918',border:'1px solid #05966930',borderRadius:8,padding:'8px 12px',marginBottom:10,display:'flex',alignItems:'center',gap:10}}>
+                <span style={{fontSize:10,color:'#10b981',fontWeight:800}}>🪪 ID PROOF:</span>
+                <a href={o.idProofUrl} target="_blank" rel="noreferrer" style={{color:'#10b981',fontSize:11,fontWeight:700,textDecoration:'none'}}>👁 View File</a>
+              </div>}
+              {o.videoProofUrl&&<div style={{background:'#7c3aed15',border:'1px solid #7c3aed30',borderRadius:8,padding:'8px 12px',marginBottom:10,display:'flex',alignItems:'center',gap:10}}>
+                <span style={{fontSize:10,color:'#a855f7',fontWeight:800}}>🎥 VIDEO:</span>
+                <a href={o.videoProofUrl} target="_blank" rel="noreferrer" style={{color:'#a855f7',fontSize:11,fontWeight:700,textDecoration:'none'}}>👁 View File</a>
+              </div>}
+              {o.adminNote&&<div style={{background:'#7c3aed10',border:'1px solid #7c3aed25',borderRadius:8,padding:'8px 12px',marginBottom:10,fontSize:11,color:'#c4b5fd'}}><strong>📝 Note:</strong> {o.adminNote}</div>}
+              <div style={{display:'flex',gap:7,flexWrap:'wrap'}}>
+                <Btn style={{flex:1,padding:'7px 0',fontSize:11}} onClick={()=>setEditing({...o})}>✏️ Update</Btn>
+                {o.orderStatus==='pending'&&o.paymentStatus==='submitted'&&(
+                  <Btn col="blue" style={{flex:1,padding:'7px 0',fontSize:11}} onClick={()=>updateOrder(o.id,{orderStatus:'payment_received',paymentStatus:'verified',adminNote:o.adminNote||''})}>🔍 Verify UTR</Btn>
+                )}
+                {o.orderStatus==='payment_received'&&(
+                  <Btn col="green" style={{flex:1,padding:'7px 0',fontSize:11}} onClick={()=>updateOrder(o.id,{orderStatus:'delivered',paymentStatus:'verified',adminNote:'Account deliver kar diya gaya. Please confirm receipt.'})}>✅ Mark Delivered</Btn>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </>}
+
+      {/* ── FIREBASE VIEW ── */}
+      {view==='firebase'&&<>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14}}>
+          <div style={{fontSize:13,fontWeight:800,color:'#fff'}}>{fbOrders.length} Firebase Orders</div>
+          <Btn col="blue" onClick={loadFirebase} style={{padding:'6px 14px',fontSize:11}}>🔄 Refresh</Btn>
+        </div>
+        {loading?<div style={{textAlign:'center',padding:40,color:'#6b7280'}}><div style={{width:32,height:32,border:'3px solid #1e1e38',borderTop:'3px solid #a855f7',borderRadius:'50%',animation:'spin .8s linear infinite',margin:'0 auto 10px'}}/> Loading Firebase...</div>
+          :fbOrders.length===0?<div style={{textAlign:'center',padding:40,color:'#374151',fontSize:13}}>No Firebase orders yet</div>:null}
+        <div style={{display:'grid',gap:10}}>
+          {fbOrders.map(o=>{
+            const date=o.createdAt?.toDate?o.createdAt.toDate().toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+            const sColor={pending:'#fbbf24',payment_received:'#3b82f6',delivered:'#10b981',cancelled:'#ef4444'};
+            return(
+              <div key={o.fbId} style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:14,padding:'14px 16px',borderLeft:`3px solid ${sColor[o.status]||'#374151'}`}}>
+                <div style={{display:'flex',justifyContent:'space-between',marginBottom:8,flexWrap:'wrap',gap:5}}>
+                  <div>
+                    <div style={{fontSize:13,fontWeight:900,color:'#a855f7',fontFamily:"'Teko',sans-serif",letterSpacing:.5}}>{o.orderNumber}</div>
+                    <div style={{fontSize:10,color:'#4b5563'}}>{o.userEmail} · {date}</div>
+                  </div>
+                  <span style={{background:(sColor[o.status]||'#374151')+'22',color:sColor[o.status]||'#9ca3af',fontSize:10,fontWeight:800,padding:'3px 9px',borderRadius:6}}>{o.status||'pending'}</span>
+                </div>
+                <div style={{fontSize:14,fontWeight:700,color:'#e2e8f0',marginBottom:10}}>{o.productTitle}</div>
+                <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:8,marginBottom:10}}>
+                  {[['Amount','₹'+Number(o.productPrice||0).toLocaleString()],['Method',(o.paymentMethod||'').toUpperCase()],['User',o.userName||'Unknown']].map(([k,v])=>(
+                    <div key={k} style={{background:'#ffffff06',borderRadius:8,padding:'7px 9px'}}>
+                      <div style={{fontSize:9,color:'#4b5563',fontWeight:800,marginBottom:2}}>{k}</div>
+                      <div style={{fontSize:11,fontWeight:700,color:'#e2e8f0',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{v}</div>
+                    </div>
+                  ))}
+                </div>
+                {o.utrNumber&&<div style={{background:'#10b98118',border:'1px solid #10b98130',borderRadius:8,padding:'8px 12px',marginBottom:8,fontSize:11,color:'#10b981',fontWeight:700}}>UTR: {o.utrNumber}</div>}
+                {o.idProofUrl&&<div style={{background:'#05966918',border:'1px solid #05966930',borderRadius:10,padding:'10px 14px',marginBottom:8}}>
+                  <div style={{fontSize:10,color:'#10b981',fontWeight:800,marginBottom:6}}>🪪 ID PROOF UPLOADED</div>
+                  <a href={o.idProofUrl} target="_blank" rel="noreferrer" style={{display:'inline-block',background:'#059669',color:'#fff',fontSize:11,fontWeight:800,padding:'5px 14px',borderRadius:8,textDecoration:'none'}}>👁 View ID Proof</a>
+                </div>}
+                {o.videoProofUrl&&<div style={{background:'#7c3aed12',border:'1px solid #7c3aed30',borderRadius:10,padding:'10px 14px',marginBottom:8}}>
+                  <div style={{fontSize:10,color:'#a855f7',fontWeight:800,marginBottom:6}}>🎥 VIDEO PROOF UPLOADED</div>
+                  <a href={o.videoProofUrl} target="_blank" rel="noreferrer" style={{display:'inline-block',background:'linear-gradient(135deg,#7c3aed,#a855f7)',color:'#fff',fontSize:11,fontWeight:800,padding:'5px 14px',borderRadius:8,textDecoration:'none'}}>🎬 View Video Proof</a>
+                </div>}
+              </div>
+            );
+          })}
+        </div>
+      </>}
+    </div>
+  );
+}
+
+// ─── SETTINGS TAB ─────────────────────────────────────────────────────────────
+function SettingsTab(){
+  const [sets,setSets]=useState({});
+  const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
+  const [newPw,setNewPw]=useState('');
+  const up=(k,v)=>setSets(s=>({...s,[k]:v}));
+
+  useEffect(()=>{api.get('/api/settings').then(r=>{if(r.success)setSets(r.settings);setLoading(false);});},[]);
+
+  const save=async()=>{
+    setSaving(true);
+    const r=await api.put('/api/settings',sets);
+    setSaving(false);
+    if(r.success)alert('✅ Settings saved!');else alert('Save failed');
+  };
+  const savePw=async()=>{
+    if(newPw.length<4){alert('Password min 4 characters');return;}
+    await api.put('/api/settings',{admin_password:newPw});
+    setNewPw('');alert('✅ Password changed!');
+  };
+
+  if(loading)return<div style={{padding:40,color:'#6b7280',textAlign:'center'}}><Spin/>Loading...</div>;
+  return(
+    <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'0 28px',maxWidth:860}}>
+      <div>
+        <div style={{fontSize:13,fontWeight:900,color:'#a855f7',marginBottom:12,paddingBottom:7,borderBottom:'1px solid #1e1e38'}}>🌐 Site Info</div>
+        <F label="Site Name" value={sets.site_name} onChange={e=>up('site_name',e.target.value)} placeholder="GameVault Pro"/>
+        <TF label="Ticker Bar Text" value={sets.ticker} onChange={e=>up('ticker',e.target.value)} rows={2}/>
+        <F label="Hero Subtitle" value={sets.hero_subtitle} onChange={e=>up('hero_subtitle',e.target.value)} placeholder="India's #1 gaming marketplace"/>
+        <F label="Footer Tagline" value={sets.footer_tagline} onChange={e=>up('footer_tagline',e.target.value)}/>
+        <div style={{fontSize:13,fontWeight:900,color:'#a855f7',margin:'18px 0 12px',paddingBottom:7,borderBottom:'1px solid #1e1e38'}}>💬 Contact</div>
+        <F label="Telegram Support Link" value={sets.telegram_support} onChange={e=>up('telegram_support',e.target.value)} placeholder="https://t.me/yoursupport"/>
+        <F label="WhatsApp Number (with country code)" value={sets.whatsapp} onChange={e=>up('whatsapp',e.target.value)} placeholder="919876543210"/>
+      </div>
+      <div>
+        <div style={{fontSize:13,fontWeight:900,color:'#10b981',marginBottom:12,paddingBottom:7,borderBottom:'1px solid #1e1e38'}}>💳 Payment</div>
+        <F label="UPI ID" value={sets.upi_id} onChange={e=>up('upi_id',e.target.value)} placeholder="yourname@paytm"/>
+        <F label="UPI Display Name" value={sets.upi_name} onChange={e=>up('upi_name',e.target.value)} placeholder="GameVault Pro"/>
+        <F label="USDT Wallet (TRC20)" value={sets.usdt_wallet} onChange={e=>up('usdt_wallet',e.target.value)} placeholder="TXxxx..."/>
+        {sets.upi_id&&<div style={{background:'#10b98112',border:'1px solid #10b98128',borderRadius:10,padding:'10px 13px',marginBottom:12}}>
+          <div style={{fontSize:9,color:'#10b981',fontWeight:800,marginBottom:3}}>PREVIEW (buyers will see):</div>
+          <div style={{fontSize:16,fontWeight:900,color:'#10b981',fontFamily:'monospace'}}>{sets.upi_id}</div>
+          {sets.upi_name&&<div style={{fontSize:11,color:'#6b7280',marginTop:2}}>Name: {sets.upi_name}</div>}
+        </div>}
+        <div style={{fontSize:13,fontWeight:900,color:'#ef4444',margin:'18px 0 12px',paddingBottom:7,borderBottom:'1px solid #1e1e38'}}>🔐 Admin Password</div>
+        <F label="New Password" type="password" value={newPw} onChange={e=>setNewPw(e.target.value)} placeholder="Enter new password"/>
+        <Btn col="red" onClick={savePw} style={{marginBottom:16,width:'100%'}}>🔑 Change Password</Btn>
+        <Btn col="green" onClick={save} disabled={saving} style={{width:'100%',padding:'13px 0'}}>{saving?<><Spin/>Saving...</>:'💾 Save All Settings'}</Btn>
+      </div>
+    </div>
+  );
+}
+
+// ─── MAIN ADMIN APP ───────────────────────────────────────────────────────────
+function AdminApp(){
+  const [authed,setAuthed]=useState(()=>localStorage.getItem('gv_admin')==='1');
+  const [pw,setPw]=useState('');
+  const [loginErr,setLoginErr]=useState('');
+  const [logging,setLogging]=useState(false);
+  const [tab,setTab]=useState('products');
+  const [products,setProducts]=useState([]);
+  const [stats,setStats]=useState({});
+  const [editing,setEditing]=useState(null);
+  const [saving,setSaving]=useState(false);
+  const [loading,setLoading]=useState(true);
+  const [q,setQ]=useState('');
+  const [gf,setGf]=useState('all');
+  const [sf,setSf]=useState('all');
+
+  const login=async()=>{
+    setLogging(true);setLoginErr('');
+    try{
+      const r=await api.post('/api/admin/login',{password:pw});
+      if(r.success){setAuthed(true);localStorage.setItem('gv_admin','1');localStorage.setItem('gv_admin_token',pw);if(r.defaultPassword)setTimeout(()=>alert('⚠️ Security Warning: Default password \'admin123\' use ho raha hai. Settings > Security mein change karo!'),800);}
+      else setLoginErr('Wrong password. Try again.');
+    }catch{setLoginErr('Connection error');}
+    setLogging(false);
+  };
+
+  const loadAll=useCallback(async()=>{
+    setLoading(true);
+    try{
+      const [pr,st]=await Promise.all([api.get('/api/products?status=all'),api.get('/api/stats')]);
+      if(pr.success)setProducts(pr.products);
+      if(st.success)setStats(st.stats);
+    }catch(e){console.error(e);}
+    setLoading(false);
+  },[]);
+
+  useEffect(()=>{if(authed)loadAll();},[authed,loadAll]);
+
+  const saveProduct=async product=>{
+    setSaving(true);
+    const d={...product,price:Number(product.price)||0,originalPrice:Number(product.originalPrice)||Number(product.price)||0,views:Number(product.views)||0};
+    try{
+      const r=d.id?await api.put('/api/products/'+d.id,d):await api.post('/api/products',d);
+      if(r.success){await loadAll();setEditing(null);if(tab==='create')setTab('products');}
+      else alert('Save failed: '+(r.error||'Unknown error'));
+    }catch{alert('Network error');}
+    setSaving(false);
+  };
+
+  const delProduct=async id=>{
+    if(!confirm('Delete this listing?'))return;
+    await api.del('/api/products/'+id);
+    loadAll();
+  };
+
+  const patch=async(id,obj)=>{
+    const p=products.find(x=>x.id===id);if(!p)return;
+    const merged={...p,...obj};
+    // ensure required fields always present
+    if(merged.youtubeUrl===undefined)merged.youtubeUrl='';
+    if(merged.telegramVideo===undefined)merged.telegramVideo='';
+    if(merged.videoUrl===undefined)merged.videoUrl='';
+    await api.put('/api/products/'+id,merged);
+    loadAll();
+  };
+
+  // LOGIN SCREEN
+  if(!authed)return(
+    <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
+      <div style={{background:'#0d0d22',border:'1px solid #7c3aed40',borderRadius:20,padding:32,maxWidth:340,width:'100%',textAlign:'center'}}>
+        <div style={{fontSize:44,marginBottom:10}}>🔐</div>
+        <div style={{fontSize:22,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:2,marginBottom:5}}>ADMIN LOGIN</div>
+        <div style={{fontSize:11,color:'#4b5563',marginBottom:22}}>GameVault Pro — Admin Panel</div>
+        <div style={{textAlign:'left',marginBottom:4}}><Lbl c="Password"/></div>
+        <input type="password" value={pw} onChange={e=>setPw(e.target.value)} placeholder="Enter admin password"
+          onKeyDown={e=>e.key==='Enter'&&login()}
+          style={{...IS,marginBottom:8,textAlign:'center',letterSpacing:3,fontSize:16}}/>
+        {loginErr&&<div style={{color:'#ef4444',fontSize:12,marginBottom:10,fontWeight:700}}>{loginErr}</div>}
+        <Btn onClick={login} disabled={logging} style={{width:'100%',padding:'13px 0',marginBottom:10}}>{logging?<><Spin/>Checking...</>:'🔑 Login'}</Btn>
+        <div style={{fontSize:10,color:'#374151'}}>Default: <span style={{color:'#6b7280'}}>admin123</span></div>
+        <div style={{fontSize:10,color:'#f97316',marginTop:6,background:'#431407',border:'1px solid #f9741640',borderRadius:6,padding:'5px 8px'}}>⚠️ Login ke baad Settings mein password zaroor change karo!</div>
+      </div>
+    </div>
+  );
+
+  const TABS=[['products','📋 Products'],['create','➕ New'],['orders','🛒 Orders'],['settings','⚙️ Settings']];
+  const filtered=products.filter(p=>(gf==='all'||p.game===gf)&&(sf==='all'||p.status===sf)&&(!q||p.title.toLowerCase().includes(q.toLowerCase())));
+  const SC={active:'#10b981',sold:'#6b7280',pending:'#fbbf24',hidden:'#374151'};
+
+  return(
+    <div style={{minHeight:'100vh',display:'flex',flexDirection:'column'}}>
+      {/* Header */}
+      <div style={{background:'#09091a',borderBottom:'1px solid #1e1e38',padding:'0 20px',height:54,display:'flex',alignItems:'center',gap:14,flexShrink:0,position:'sticky',top:0,zIndex:100}}>
+        <div style={{fontSize:20,fontWeight:900,fontFamily:"'Teko',sans-serif",letterSpacing:2,flexShrink:0}}><span style={{color:'#a855f7'}}>GAME</span><span style={{color:'#fff'}}>VAULT</span><span style={{fontSize:9,color:'#f97316',marginLeft:4}}>ADMIN</span></div>
+        <div style={{display:'flex',gap:4,flex:1,overflowX:'auto'}}>
+          {TABS.map(([id,lbl])=>(
+            <button key={id} onClick={()=>{setTab(id);setEditing(null);}} style={{background:tab===id?'#7c3aed22':'transparent',border:tab===id?'1px solid #7c3aed55':'1px solid transparent',borderRadius:8,padding:'5px 13px',color:tab===id?'#a855f7':'#6b7280',fontSize:12,fontWeight:800,whiteSpace:'nowrap'}}>{lbl}</button>
+          ))}
+        </div>
+        <div style={{display:'flex',gap:7,alignItems:'center',flexShrink:0}}>
+          <a href="/" target="_blank" style={{background:'#ffffff09',border:'1px solid #1e1e38',borderRadius:7,padding:'5px 11px',color:'#9ca3af',fontSize:11,fontWeight:700,textDecoration:'none'}}>👁 View Site</a>
+          <button onClick={()=>{localStorage.removeItem('gv_admin');localStorage.removeItem('gv_admin_token');setAuthed(false);}} style={{background:'#ef444418',border:'1px solid #ef444430',borderRadius:7,padding:'5px 11px',color:'#ef4444',fontSize:11,fontWeight:800}}>Logout</button>
+        </div>
+      </div>
+
+      <div style={{flex:1,padding:'20px',overflowY:'auto'}}>
+        {loading&&<div style={{textAlign:'center',padding:60,color:'#6b7280'}}><div style={{width:36,height:36,border:'3px solid #1e1e38',borderTop:'3px solid #a855f7',borderRadius:'50%',animation:'spin .8s linear infinite',margin:'0 auto 10px'}}/> Loading...</div>}
+
+        {!loading&&<>
+          {/* Stats */}
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(100px,1fr))',gap:10,marginBottom:20}}>
+            {[['Total',stats.total,'#a855f7'],['Active',stats.active,'#10b981'],['Featured',stats.featured,'#fbbf24'],['FF MAX',stats.freefire,'#ff6b35'],['BGMI',stats.bgmi,'#00bfff'],['Orders',stats.totalOrders,'#3b82f6'],['Delivered',stats.delivered,'#10b981'],['Pending',stats.pendingPayment,'#f97316']].map(([l,v,c])=>(
+              <div key={l} style={{background:'#0c0c1e',border:`1px solid ${c}20`,borderRadius:10,padding:'9px 7px',textAlign:'center'}}>
+                <div style={{fontSize:22,fontWeight:900,color:c,fontFamily:"'Teko',sans-serif"}}>{v||0}</div>
+                <div style={{fontSize:9,color:'#4b5563',letterSpacing:.7,fontWeight:700}}>{l}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Edit form inline */}
+          {editing&&(
+            <div style={{background:'#0c0c1e',border:'1px solid #7c3aed30',borderRadius:14,padding:22,marginBottom:20}} className="fi">
+              <div style={{fontSize:15,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5,marginBottom:14}}>{editing.id?'✏️ EDIT LISTING':'➕ CREATE LISTING'}</div>
+              <ProductForm init={editing} onSave={saveProduct} onCancel={()=>setEditing(null)} saving={saving}/>
+            </div>
+          )}
+
+          {/* PRODUCTS TAB */}
+          {tab==='products'&&!editing&&(
+            <div>
+              <div style={{display:'flex',gap:9,flexWrap:'wrap',marginBottom:14,alignItems:'center'}}>
+                <input value={q} onChange={e=>setQ(e.target.value)} placeholder="🔍 Search listings..." style={{...IS,flex:1,minWidth:160,padding:'8px 12px'}}/>
+                <select value={gf} onChange={e=>setGf(e.target.value)} style={{...SS,minWidth:120,padding:'8px 12px'}}><option value="all">All Games</option><option value="freefire">FF MAX</option><option value="bgmi">BGMI</option></select>
+                <select value={sf} onChange={e=>setSf(e.target.value)} style={{...SS,minWidth:120,padding:'8px 12px'}}><option value="all">All Status</option><option value="active">Active</option><option value="sold">Sold</option><option value="hidden">Hidden</option><option value="pending">Pending</option></select>
+                <span style={{fontSize:11,color:'#4b5563',whiteSpace:'nowrap'}}>{filtered.length} listings</span>
+              </div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(260px,1fr))',gap:12}}>
+                {filtered.map(p=>(
+                  <div key={p.id} style={{background:'#0c0c1e',borderRadius:14,overflow:'hidden',border:'1.5px solid #1e1e38',borderLeft:`3px solid ${SC[p.status]||'#374151'}`}}>
+                    <div style={{height:95,background:'#0a0a18',position:'relative',overflow:'hidden'}}>
+                      {p.images?.[0]?<img src={p.images[0]} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/>
+                        :<div style={{width:'100%',height:'100%',display:'flex',alignItems:'center',justifyContent:'center',fontSize:28,opacity:.12}}>🎮</div>}
+                      <div style={{position:'absolute',inset:0,background:'linear-gradient(to top,#0c0c1ecc,transparent 50%)'}}/>
+                      <div style={{position:'absolute',top:5,left:5,display:'flex',gap:3}}><GChip game={p.game}/></div>
+                      {p.badge&&<div style={{position:'absolute',top:5,right:5}}><BChip badge={p.badge}/></div>}
+                    </div>
+                    <div style={{padding:'10px 12px 12px'}}>
+                      <div style={{fontSize:12,fontWeight:800,color:'#e2e8f0',lineHeight:1.3,marginBottom:6}}>{p.title}</div>
+                      <div style={{display:'flex',alignItems:'center',gap:5,marginBottom:8}}>
+                        <span style={{fontSize:16,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif"}}>₹{Number(p.price).toLocaleString()}</span>
+                        {p.originalPrice>p.price&&<span style={{fontSize:9,color:'#374151',textDecoration:'line-through'}}>₹{Number(p.originalPrice).toLocaleString()}</span>}
+                        <span style={{marginLeft:'auto',fontSize:9,color:'#374151'}}>👁{p.views||0}</span>
+                      </div>
+                      <div style={{display:'flex',gap:3,marginBottom:8,flexWrap:'wrap'}}>
+                        {['active','sold','hidden','pending'].map(s=>(
+                          <button key={s} onClick={()=>patch(p.id,{status:s})} style={{background:p.status===s?SC[s]+'22':'#ffffff06',border:`1px solid ${p.status===s?SC[s]+'55':'#1e1e38'}`,borderRadius:5,padding:'2px 7px',cursor:'pointer',color:p.status===s?SC[s]:'#374151',fontSize:9,fontWeight:800}}>{s}</button>
+                        ))}
+                      </div>
+                      <div style={{display:'flex',gap:6}}>
+                        <button onClick={()=>setEditing(p)} style={{flex:1,background:'#3b82f616',border:'1px solid #3b82f630',borderRadius:8,padding:'6px 0',color:'#3b82f6',fontSize:11,fontWeight:800}}>✏️ Edit</button>
+                        <button onClick={()=>patch(p.id,{featured:!p.featured})} style={{flex:1,background:p.featured?'#fbbf2416':'#ffffff06',border:`1px solid ${p.featured?'#fbbf2430':'#1e1e38'}`,borderRadius:8,padding:'6px 0',color:p.featured?'#fbbf24':'#4b5563',fontSize:11,fontWeight:800}}>{p.featured?'★ Unfeature':'☆ Feature'}</button>
+                        <button onClick={()=>delProduct(p.id)} style={{background:'#ef444416',border:'1px solid #ef444430',borderRadius:8,padding:'6px 10px',color:'#ef4444',fontSize:11}}>🗑</button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                <div onClick={()=>setEditing({...EMPTY})} style={{background:'#0c0c1e',border:'2px dashed #7c3aed25',borderRadius:14,minHeight:200,cursor:'pointer',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:7}}>
+                  <div style={{fontSize:32,opacity:.25}}>➕</div>
+                  <div style={{fontSize:12,fontWeight:800,color:'#7c3aed',opacity:.5}}>Create New Listing</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab==='create'&&!editing&&(
+            <div style={{background:'#0c0c1e',border:'1px solid #7c3aed25',borderRadius:14,padding:24}}>
+              <div style={{fontSize:15,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5,marginBottom:16}}>➕ CREATE NEW LISTING</div>
+              <ProductForm init={EMPTY} onSave={saveProduct} onCancel={()=>setTab('products')} saving={saving}/>
+            </div>
+          )}
+
+          {tab==='orders'&&<OrdersTab/>}
+          {tab==='settings'&&<SettingsTab/>}
+        </>}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<AdminApp/>);
+</script>
+</body>
+</html>

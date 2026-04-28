@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<meta name="theme-color" content="#07070f"/>
+<title>GameVault Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Teko:wght@600;700&display=swap" rel="stylesheet">
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,collection,addDoc,getDocs,query,where,orderBy,doc,updateDoc,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{getStorage,ref,uploadBytes,getDownloadURL}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+const FC={apiKey:"AIzaSyDRBFk4IgH6-SY7hCwTCc5tNNqjQgAQjFQ",authDomain:"gamepro-8e899.firebaseapp.com",projectId:"gamepro-8e899",storageBucket:"gamepro-8e899.firebasestorage.app",messagingSenderId:"725021995564",appId:"1:725021995564:web:cbddba317aca07a47fd789"};
+const app=initializeApp(FC);
+window._fb={auth:getAuth(app),db:getFirestore(app),storage:getStorage(app),provider:new GoogleAuthProvider(),signInWithPopup,onAuthStateChanged,signOut,collection,addDoc,getDocs,query,where,orderBy,doc,updateDoc,serverTimestamp,ref,uploadBytes,getDownloadURL};
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#07070f;font-family:'Nunito',sans-serif;color:#e2e8f0;min-height:100vh}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-thumb{background:#7c3aed44;border-radius:3px}
+input,textarea,select,button{font-family:'Nunito',sans-serif}
+input::placeholder,textarea::placeholder{color:#374151}
+input:focus,textarea:focus,select:focus{outline:none;border-color:#7c3aed88!important}
+button{cursor:pointer;transition:opacity .18s}button:hover{opacity:.88}button:active{opacity:.7}
+.hs{scrollbar-width:none}.hs::-webkit-scrollbar{display:none}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideUp{from{transform:translateY(100%);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes glow{0%,100%{box-shadow:0 0 14px #7c3aed44}50%{box-shadow:0 0 28px #7c3aed88}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+@keyframes ticker{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+.fu{animation:fadeUp .35s ease both}.su{animation:slideUp .3s cubic-bezier(.32,1,.23,1) both}
+.ticker-inner{display:inline-flex;animation:ticker 18s linear infinite;white-space:nowrap}
+
+/* Hero gradient */
+.hero-grad{background:linear-gradient(135deg,#0d0520 0%,#07070f 40%,#050d1a 100%)}
+
+/* Trust badge */
+.trust-badge{background:linear-gradient(135deg,#10b98120,#05966910);border:1px solid #10b98140;border-radius:8px;padding:4px 10px;font-size:10px;color:#10b981;font-weight:800}
+
+/* Game logo containers */
+.ff-logo{background:linear-gradient(135deg,#ff6b35,#ff4500);border-radius:12px;display:flex;align-items:center;justify-content:center}
+.bgmi-logo{background:linear-gradient(135deg,#00bfff,#0078d4);border-radius:12px;display:flex;align-items:center;justify-content:center}
+
+/* UPI logos */
+.upi-badge{background:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:4px 8px}
+
+/* Shimmer effect for cards */
+@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+.shimmer{background:linear-gradient(90deg,#1a1a2e 25%,#25254a 50%,#1a1a2e 75%);background-size:200% 100%;animation:shimmer 1.5s infinite}
+</style>
+</head>
+<body>
+<div id="root">
+  <div style="display:flex;align-items:center;justify-content:center;height:100vh;flex-direction:column;gap:16px">
+    <div style="width:44px;height:44px;border:3px solid #1e1e38;border-top:3px solid #a855f7;border-radius:50%;animation:spin .8s linear infinite"></div>
+    <div style="color:#6b7280;font-size:13px;font-weight:700">Loading GameVault Pro...</div>
+  </div>
+</div>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script type="text/babel">
+const {useState,useEffect,useRef,useCallback}=React;
+const BADGE_C={HOT:'#ef4444',FEATURED:'#8b5cf6',RARE:'#3b82f6',NEW:'#10b981',TRENDING:'#f97316',LEGENDARY:'#f59e0b',SOLD:'#6b7280'};
+const GC={freefire:'#ff6b35',bgmi:'#00bfff'};
+const GL={freefire:'Free Fire MAX',bgmi:'BGMI'};
+
+const api={
+  get:async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()},
+  post:async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()},
+  put:async(u,b)=>{const r=await fetch(u,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()},
+  upload:async(u,fd)=>{const r=await fetch(u,{method:'POST',body:fd});return r.json()},
+};
+
+const IS={width:'100%',background:'#0c0c1e',border:'1.5px solid #1e1e38',borderRadius:10,padding:'10px 13px',color:'#e2e8f0',fontSize:13};
+const SS={...IS,cursor:'pointer'};
+
+function Lbl({c}){return<div style={{fontSize:10,fontWeight:800,color:'#6b7280',letterSpacing:1.2,marginBottom:5,textTransform:'uppercase'}}>{c}</div>}
+function Inp({label,value,onChange,placeholder,type='text',readOnly=false,style={}}){
+  return<div style={{marginBottom:12}}><Lbl c={label}/><input type={type} value={value||''} onChange={onChange} placeholder={placeholder} readOnly={readOnly} style={{...IS,...style,opacity:readOnly?.65:1}}/></div>
+}
+function Btn({children,onClick,col='purple',style={},disabled=false}){
+  const BG={purple:'linear-gradient(135deg,#7c3aed,#a855f7)',green:'linear-gradient(135deg,#059669,#10b981)',blue:'linear-gradient(135deg,#1d4ed8,#3b82f6)',orange:'linear-gradient(135deg,#c2410c,#f97316)',ghost:'#ffffff0a',red:'#ef444418'};
+  const TC={purple:'#fff',green:'#fff',blue:'#fff',orange:'#fff',ghost:'#9ca3af',red:'#ef4444'};
+  const BC={ghost:'1px solid #ffffff12',red:'1px solid #ef444430'};
+  return<button onClick={onClick} disabled={disabled} style={{background:BG[col],border:BC[col]||'none',borderRadius:12,padding:'11px 18px',color:TC[col],fontWeight:800,fontSize:13,cursor:disabled?'not-allowed':'pointer',opacity:disabled?.5:1,...style}}>{children}</button>
+}
+function Spinner({size=16}){return<span style={{display:'inline-block',width:size,height:size,border:'2px solid #ffffff22',borderTop:'2px solid #fff',borderRadius:'50%',animation:'spin .7s linear infinite',verticalAlign:'middle',marginRight:6}}/>}
+
+/* ── REAL GAME LOGOS (SVG) ── */
+function FFLogo({size=32}){
+  return(
+    <img src="/ff_logo.png" alt="Free Fire" width={size} height={size}
+      style={{objectFit:'contain',borderRadius:8,display:'block'}}
+      onError={e=>{e.target.style.display='none';}}
+    />
+  );
+}
+
+function BGMILogo({size=32}){
+  return(
+    <img src="/bgmi_logo.jpg" alt="BGMI" width={size} height={size}
+      style={{objectFit:'contain',borderRadius:8,display:'block'}}
+      onError={e=>{e.target.style.display='none';}}
+    />
+  );
+}
+
+function GChip({game}){
+  return(
+    <span style={{background:GC[game]+'22',color:GC[game],border:`1px solid ${GC[game]}44`,fontSize:9,fontWeight:800,letterSpacing:.8,padding:'2px 7px',borderRadius:5,textTransform:'uppercase',display:'inline-flex',alignItems:'center',gap:3}}>
+      {game==='freefire'?'🔥':'🎯'} {GL[game]}
+    </span>
+  );
+}
+function BChip({badge}){if(!badge)return null;return<span style={{background:BADGE_C[badge]||'#374151',color:'#fff',fontSize:9,fontWeight:900,padding:'2px 7px',borderRadius:5,textTransform:'uppercase'}}>{badge}</span>}
+
+/* ── UPI LOGOS ── */
+function UPILogos(){
+  const payments=[
+    {name:'PhonePe',bg:'#5f259f',img:'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/PhonePe_Logo.png/320px-PhonePe_Logo.png',light:false},
+    {name:'GPay',bg:'#fff',img:'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/Google_Pay_Logo.svg/320px-Google_Pay_Logo.svg.png',light:true},
+    {name:'Paytm',bg:'#00baf2',img:'https://upload.wikimedia.org/wikipedia/commons/thumb/4/42/Paytm_logo.png/320px-Paytm_logo.png',light:false},
+    {name:'UPI',bg:'#fff',img:'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/UPI-Logo-vector.svg/320px-UPI-Logo-vector.svg.png',light:true},
+  ];
+  return(
+    <div style={{display:'flex',gap:8,justifyContent:'center',flexWrap:'wrap',marginTop:12}}>
+      {payments.map(p=>(
+        <div key={p.name} style={{background:p.bg,borderRadius:8,padding:'5px 10px',display:'flex',alignItems:'center',gap:5,border:p.light?'1px solid #e5e7eb':'none'}}>
+          <img src={p.img} alt={p.name} style={{height:18,width:'auto',maxWidth:52,objectFit:'contain'}}
+            onError={e=>{e.target.style.display='none';}}/>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ── FILE UPLOADER ── */
+function FileUpload({label,accept,icon,onDone}){
+  const [st,setSt]=useState('idle');
+  const [name,setName]=useState('');
+  const ref=useRef();
+  const handle=async e=>{
+    const file=e.target.files[0];if(!file)return;
+    setSt('uploading');
+    // Always use backend upload (reliable), Firebase Storage as bonus only
+    try{
+      const fd=new FormData();fd.append('file',file);
+      const res=await api.upload('/api/upload/image',fd);
+      if(res.success){setName(file.name);setSt('done');onDone&&onDone(res.url);}
+      else{setSt('idle');alert('Upload failed: '+(res.error||'Unknown'));}
+    }catch(e){setSt('idle');alert('Upload error. Internet check karo.');}
+  };
+  return(
+    <div style={{marginBottom:12}}>
+      <Lbl c={label}/>
+      <div onClick={()=>st!=='uploading'&&ref.current?.click()} style={{border:'2px dashed '+(st==='done'?'#10b98155':'#1e1e38'),borderRadius:12,padding:'12px',textAlign:'center',cursor:'pointer',background:'#0c0c1e',transition:'all .2s'}}>
+        <input ref={ref} type="file" accept={accept} style={{display:'none'}} onChange={handle}/>
+        {st==='uploading'?<span style={{fontSize:12,color:'#a855f7'}}><Spinner size={14}/> Uploading...</span>
+          :st==='done'?<span style={{fontSize:12,color:'#10b981',fontWeight:700}}>✅ {name}</span>
+          :<span style={{fontSize:12,color:'#4b5563'}}>{icon||'📁'} Tap to upload {label}</span>}
+      </div>
+    </div>
+  );
+}
+
+/* ── PRODUCT CARD ── */
+function PCard({p,onClick,delay=0}){
+  const disc=p.originalPrice>p.price?Math.round((1-p.price/p.originalPrice)*100):0;
+  return(
+    <div className="fu" style={{animationDelay:`${delay}ms`,cursor:'pointer',borderRadius:16,overflow:'hidden',background:'#0f0f24',border:'1.5px solid #ffffff0d',transition:'all .2s'}}
+      onClick={()=>onClick(p)}>
+      <div style={{height:148,overflow:'hidden',background:'#0a0a18',position:'relative'}}>
+        {p.images?.[0]?<img src={p.images[0]} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}} onError={e=>e.target.style.display='none'}/>
+          :<div style={{width:'100%',height:'100%',display:'flex',alignItems:'center',justifyContent:'center',fontSize:40,opacity:.15}}>🎮</div>}
+        <div style={{position:'absolute',inset:0,background:'linear-gradient(to top,#0f0f24ee,transparent 55%)'}}/>
+        <div style={{position:'absolute',top:7,left:7}}><GChip game={p.game}/></div>
+        <div style={{position:'absolute',top:7,right:7,display:'flex',gap:3,flexDirection:'column',alignItems:'flex-end'}}>
+          {p.badge&&<BChip badge={p.badge}/>}
+          {disc>0&&<span style={{background:'#059669',color:'#fff',fontSize:9,fontWeight:900,padding:'2px 6px',borderRadius:4}}>-{disc}%</span>}
+        </div>
+        {p.featured&&<div style={{position:'absolute',bottom:7,left:7,background:'#fbbf2418',border:'1px solid #fbbf2440',borderRadius:4,padding:'2px 6px',fontSize:8,color:'#fbbf24',fontWeight:800}}>⭐ FEATURED</div>}
+      </div>
+      <div style={{padding:'10px 12px 12px'}}>
+        <div style={{fontSize:12,fontWeight:800,color:'#e2e8f0',lineHeight:1.3,marginBottom:6}}>{p.title}</div>
+        {p.tags&&<div style={{display:'flex',flexWrap:'wrap',gap:3,marginBottom:7}}>{p.tags.split(',').filter(Boolean).slice(0,3).map(t=><span key={t} style={{background:GC[p.game]+'18',color:GC[p.game],fontSize:9,fontWeight:700,padding:'2px 5px',borderRadius:4}}>{t.trim()}</span>)}</div>}
+        <div style={{display:'flex',alignItems:'flex-end',justifyContent:'space-between'}}>
+          <div>
+            <div style={{fontSize:18,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",lineHeight:1}}>&#8377;{Number(p.price).toLocaleString()}</div>
+            {disc>0&&<div style={{fontSize:9,color:'#4b5563',textDecoration:'line-through'}}>&#8377;{Number(p.originalPrice).toLocaleString()}</div>}
+          </div>
+          <span style={{fontSize:10,color:'#374151'}}>👁{p.views||0}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── BUY MODAL ── */
+function BuyModal({p,settings,user,onClose}){
+  const [step,setStep]=useState(1);
+  const [form,setForm]=useState({name:user?.displayName||'',email:user?.email||'',mobile:'',method:'upi'});
+  // Auto-fill name/email if user logs in while modal is open
+  useEffect(()=>{if(user)setForm(f=>({...f,name:f.name||user.displayName||'',email:f.email||user.email||''}));},[user]);
+  const [idUrl,setIdUrl]=useState('');
+  const [vidUrl,setVidUrl]=useState('');
+  const [order,setOrder]=useState(null);
+  const [utr,setUtr]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [copied,setCopied]=useState('');
+  const up=(k,v)=>setForm(f=>({...f,[k]:v}));
+
+  useEffect(()=>{document.body.style.overflow='hidden';return()=>{document.body.style.overflow=''}},[]);
+
+  const doCreate=async()=>{
+    if(!form.name.trim()){alert('Naam daalo');return;}
+    if(!form.mobile.trim()||form.mobile.length<10){alert('Valid 10-digit mobile number daalo');return;}
+    // Don't save to backend yet - just move to payment step
+    // Order will be created only when UTR is submitted
+    setStep(2);
+  };
+
+  const doUtr=async()=>{
+    if(!utr.trim()||utr.trim().length<6){alert('Valid UTR/Transaction ID daalo');return;}
+    setBusy(true);
+    let finalOrder=null;
+    try{
+      // Step 1: Create order in backend (first time, with UTR)
+      const apiTimeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('Request timeout - dobara try karo')),10000));
+      const createRes=await Promise.race([
+        api.post('/api/orders',{
+          productId:p.id,productTitle:p.title,productPrice:p.price,
+          buyerName:form.name.trim(),buyerMobile:form.mobile.trim(),
+          buyerEmail:form.email.trim(),buyerUid:user?.uid||'',
+          paymentMethod:form.method,idProofUrl:idUrl,videoProofUrl:vidUrl,
+        }),
+        apiTimeout
+      ]);
+      if(!createRes.success){alert('Order create failed: '+(createRes.error||'Server error'));setBusy(false);return;}
+      const createdOrder=createRes.order||{orderNumber:createRes.orderNumber||('GV'+Date.now())};
+      // Step 2: Submit UTR on the newly created order
+      const utrRes=await api.put('/api/orders/'+createdOrder.orderNumber+'/utr',{utrNumber:utr.trim()});
+      if(!utrRes.success){alert('UTR submit failed: '+(utrRes.error||'Unknown'));setBusy(false);return;}
+      finalOrder=utrRes.order||createdOrder;
+    }catch(e){
+      console.error('Order/UTR failed:',e);
+      alert(e.message||'Network error. Internet check karo aur dobara try karo.');
+      setBusy(false);return;
+    }
+    // Firestore sync - non-blocking, fire and forget
+    if(user&&finalOrder?.orderNumber){
+      (async()=>{
+        try{
+          const {db,collection,addDoc,serverTimestamp}=window._fb;
+          await Promise.race([
+            addDoc(collection(db,'orders'),{
+              userId:user.uid,userEmail:user.email||'',userName:user.displayName||'',
+              orderNumber:finalOrder.orderNumber,productId:p.id,
+              productTitle:p.title,productPrice:p.price,
+              paymentMethod:form.method,utrNumber:utr.trim(),
+              status:'pending',createdAt:serverTimestamp(),
+            }),
+            new Promise((_,rej)=>setTimeout(()=>rej(new Error('fb timeout')),4000))
+          ]);
+        }catch(fe){console.warn('Firestore sync (non-critical):',fe.message);}
+      })();
+    }
+    setOrder(finalOrder);
+    setBusy(false);
+    setStep(4);
+  };
+
+  const copy=async txt=>{
+    try{await navigator.clipboard.writeText(txt);setCopied(txt);setTimeout(()=>setCopied(''),2200);}
+    catch{alert(txt);}
+  };
+
+  const disc=p.originalPrice>p.price?Math.round((1-p.price/p.originalPrice)*100):0;
+
+  return(
+    <div onClick={onClose} style={{position:'fixed',inset:0,background:'#000000cc',backdropFilter:'blur(10px)',zIndex:600}}>
+      <div onClick={e=>e.stopPropagation()} className="su" style={{position:'absolute',bottom:0,left:0,right:0,width:'100%',maxWidth:540,margin:'0 auto',background:'#0d0d20',borderRadius:'20px 20px 0 0',border:'1px solid #ffffff12',height:'auto',maxHeight:'92svh',overflowY:'auto',overscrollBehavior:'contain',WebkitOverflowScrolling:'touch'}}>
+        <div style={{width:36,height:4,background:'#ffffff18',borderRadius:2,margin:'12px auto 0'}}/>
+        <div style={{margin:'14px 18px 0',background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:14,padding:'11px 14px',display:'flex',gap:12,alignItems:'center'}}>
+          {p.images?.[0]&&<img src={p.images[0]} alt="" style={{width:48,height:48,borderRadius:8,objectFit:'cover',flexShrink:0}}/>}
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{fontSize:13,fontWeight:800,color:'#e2e8f0',lineHeight:1.3,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{p.title}</div>
+            <GChip game={p.game}/>
+          </div>
+          <div style={{textAlign:'right',flexShrink:0}}>
+            <div style={{fontSize:20,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",lineHeight:1}}>&#8377;{Number(p.price).toLocaleString()}</div>
+            {disc>0&&<div style={{fontSize:9,color:'#059669',fontWeight:700}}>-{disc}%</div>}
+          </div>
+        </div>
+        <div style={{display:'flex',gap:3,margin:'12px 18px 0'}}>
+          {['Details','Pay','UTR','Pending'].map((s,i)=>(
+            <div key={s} style={{flex:1,textAlign:'center'}}>
+              <div style={{height:3,borderRadius:2,background:step>i+1?'#7c3aed':step===i+1?'linear-gradient(90deg,#7c3aed,#a855f7)':'#1e1e38',marginBottom:3,transition:'background .3s'}}/>
+              <div style={{fontSize:9,color:step===i+1?'#a855f7':'#374151',fontWeight:800}}>{s}</div>
+            </div>
+          ))}
+        </div>
+        <div style={{padding:'16px 18px',paddingBottom:'max(36px,env(safe-area-inset-bottom,20px))'}}>
+          {step===1&&(
+            <div className="fu">
+              <div style={{fontSize:16,fontWeight:900,color:'#fff',marginBottom:16}}>📋 Aapki Details</div>
+              <Inp label="Full Name *" value={form.name} onChange={e=>up('name',e.target.value)} placeholder="Aapka naam"/>
+              <Inp label="Mobile Number *" value={form.mobile} onChange={e=>up('mobile',e.target.value.replace(/\D/g,'').slice(0,10))} placeholder="10-digit mobile" type="tel"/>
+              <Inp label="Email (Optional)" value={form.email} onChange={e=>up('email',e.target.value)} placeholder="email@gmail.com" type="email" readOnly={!!(user&&user.email)}/>
+              <div style={{marginBottom:14}}>
+                <Lbl c="Payment Method"/>
+                <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
+                  {[['upi','📱 UPI / PhonePe'],['crypto','₿ USDT (TRC20)']].map(([v,l])=>(
+                    <div key={v} onClick={()=>up('method',v)} style={{background:form.method===v?'#7c3aed22':'#0c0c1e',border:`2px solid ${form.method===v?'#7c3aed':'#1e1e38'}`,borderRadius:12,padding:'12px 8px',cursor:'pointer',textAlign:'center',color:form.method===v?'#a855f7':'#6b7280',fontWeight:800,fontSize:12,transition:'all .2s'}}>{l}</div>
+                  ))}
+                </div>
+              </div>
+              <Btn onClick={doCreate} disabled={busy} style={{width:'100%',padding:'14px 0',fontSize:14}}>{busy?<><Spinner/>Processing...</>:'Continue →'}</Btn>
+            </div>
+          )}
+          {step===2&&(
+            <div className="fu">
+              <div style={{fontSize:16,fontWeight:900,color:'#fff',marginBottom:16}}>💳 Payment Karo</div>
+              {form.method==='upi'&&(
+                <div style={{background:'linear-gradient(135deg,#1e1b4b,#0f1a2e)',borderRadius:16,padding:'20px',textAlign:'center',marginBottom:14,border:'1px solid #7c3aed44'}}>
+                  <div style={{fontSize:11,color:'#c4b5fd',marginBottom:10,fontWeight:700}}>Niche UPI ID copy karo aur payment karo</div>
+                  <div style={{background:'#0c0c1e',border:'1px solid #7c3aed44',borderRadius:12,padding:'14px',marginBottom:10}}>
+                    <div style={{fontSize:11,color:'#6b7280',marginBottom:4}}>UPI ID</div>
+                    <div style={{fontSize:20,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1,marginBottom:8,wordBreak:'break-all'}}>{settings?.upi_id||'Admin se contact karo'}</div>
+                    {settings?.upi_name&&<div style={{fontSize:11,color:'#9ca3af',marginBottom:8}}>A/c Name: <strong style={{color:'#e2e8f0'}}>{settings.upi_name}</strong></div>}
+                    <div style={{fontSize:14,color:'#6b7280',marginBottom:10}}>Amount: <span style={{color:'#10b981',fontWeight:900,fontSize:22}}>&#8377;{Number(p.price).toLocaleString()}</span></div>
+                    {settings?.upi_id&&(
+                      <Btn onClick={()=>copy(settings.upi_id)} col={copied===settings.upi_id?'green':'purple'} style={{width:'100%',marginBottom:8}}>{copied===settings.upi_id?'✅ Copied!':'📋 Copy UPI ID'}</Btn>
+                    )}
+                  </div>
+                  <UPILogos/>
+                </div>
+              )}
+              {form.method==='crypto'&&(
+                <div style={{background:'#0c0c1e',borderRadius:16,padding:'20px',textAlign:'center',marginBottom:14,border:'1px solid #f9741650'}}>
+                  <div style={{fontSize:11,color:'#6b7280',marginBottom:8}}>USDT TRC20 Wallet Address</div>
+                  <div style={{fontSize:12,color:'#f97316',fontWeight:700,wordBreak:'break-all',marginBottom:12,fontFamily:'monospace'}}>{settings?.usdt_wallet||'Admin se contact karo'}</div>
+                  <div style={{fontSize:14,color:'#6b7280',marginBottom:14}}>Amount (approx): <span style={{color:'#f97316',fontWeight:900}}>&#8377;{Number(p.price).toLocaleString()}</span></div>
+                  {settings?.usdt_wallet&&(
+                    <Btn onClick={()=>copy(settings.usdt_wallet)} col="orange" style={{width:'100%'}}>{copied===settings.usdt_wallet?'✅ Copied!':'📋 Copy Wallet Address'}</Btn>
+                  )}
+                </div>
+              )}
+              <div style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:12,padding:'12px 14px',marginBottom:16,fontSize:11,color:'#6b7280',lineHeight:1.7}}>
+                ⚠️ Payment karne ke baad <strong style={{color:'#e2e8f0'}}>UTR/Transaction ID</strong> agle step mein submit karo.
+              </div>
+              <Btn onClick={()=>setStep(3)} style={{width:'100%',padding:'14px 0',fontSize:14}}>Payment Ho Gayi → UTR Submit Karo</Btn>
+            </div>
+          )}
+          {step===3&&(
+            <div className="fu">
+              <div style={{fontSize:16,fontWeight:900,color:'#fff',marginBottom:4}}>🧾 UTR Number Submit Karo</div>
+              <div style={{fontSize:12,color:'#6b7280',marginBottom:16}}>Transaction ID ya UTR number enter karo payment verify karne ke liye</div>
+              <Inp label="UTR / Transaction ID *" value={utr} onChange={e=>setUtr(e.target.value)} placeholder="e.g. 424311234567"/>
+              <div style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:12,padding:'12px 14px',marginBottom:16}}>
+                <div style={{fontSize:11,color:'#a855f7',fontWeight:800,marginBottom:6}}>📱 UTR kahan milega?</div>
+                {[['PhonePe','Transactions → Amount tap karo → Transaction ID'],['GPay','Payments History → Transaction detail'],['Paytm','Passbook → Transaction ID ya UTR']].map(([a,b])=>(
+                  <div key={a} style={{fontSize:11,color:'#6b7280',marginBottom:4}}><span style={{color:'#9ca3af',fontWeight:700}}>{a}:</span> {b}</div>
+                ))}
+              </div>
+              <Btn onClick={doUtr} disabled={busy} style={{width:'100%',padding:'14px 0',fontSize:14}}>{busy?<><Spinner/>Submitting...</>:'Submit UTR →'}</Btn>
+            </div>
+          )}
+          {step===4&&(
+            <div className="fu" style={{textAlign:'center',padding:'24px 0 16px'}}>
+              <div style={{fontSize:64,marginBottom:12,animation:'fadeUp .5s ease'}}>⏳</div>
+              <div style={{fontSize:22,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5,marginBottom:8}}>UTR SUBMITTED!</div>
+              <div style={{background:'#fbbf2412',border:'1px solid #fbbf2430',borderRadius:12,padding:'12px 14px',marginBottom:16,fontSize:12,color:'#fbbf24',lineHeight:1.7}}>
+                ⚠️ <strong>Payment abhi verify nahi hui hai.</strong><br/>Admin UTR check karke confirm karega. Tab order process hoga.
+              </div>
+              <div style={{background:'linear-gradient(135deg,#1e1b4b,#0f172a)',border:'1px solid #7c3aed44',borderRadius:14,padding:'16px',marginBottom:14}}>
+                <div style={{fontSize:10,color:'#6b7280',fontWeight:700,marginBottom:4}}>ORDER NUMBER</div>
+                <div style={{fontSize:20,fontWeight:900,color:'#a855f7',fontFamily:"'Teko',sans-serif",letterSpacing:1}}>{order?.orderNumber}</div>
+                <div style={{fontSize:10,color:'#4b5563',marginTop:4}}>Is number ko note karo — support mein kaam aayega</div>
+              </div>
+              <div style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:12,padding:'12px 14px',marginBottom:16,fontSize:11,color:'#6b7280',lineHeight:1.8,textAlign:'left'}}>
+                <div style={{fontWeight:800,color:'#e2e8f0',marginBottom:6}}>Aage kya hoga:</div>
+                <div>1️⃣ Admin aapka UTR verify karega</div>
+                <div>2️⃣ Payment confirm hone par order process hoga</div>
+                <div>3️⃣ Account details aapko deliver ki jaayegi</div>
+              </div>
+              {user&&<div style={{fontSize:11,color:'#10b981',marginBottom:14,fontWeight:700}}>✅ Order aapke account se linked hai</div>}
+              <Btn onClick={onClose} style={{width:'100%',padding:'14px 0',fontSize:14}} col="blue">Theek Hai, Samajh Gaya</Btn>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── DETAIL SHEET ── */
+function DetailSheet({p,settings,user,onClose}){
+  const [buying,setBuying]=useState(false);
+  const [imgIdx,setImgIdx]=useState(0);
+  const [showVideo,setShowVideo]=useState(true);
+  const [loginBusy,setLoginBusy]=useState(false);
+  useEffect(()=>{document.body.style.overflow='hidden';return()=>{document.body.style.overflow=''}},[]);
+  const doGoogleLogin=async()=>{
+    setLoginBusy(true);
+    try{await window._fb.signInWithPopup(window._fb.auth,window._fb.provider);}
+    catch(e){alert('Login failed: '+e.message);}
+    setLoginBusy(false);
+  };
+  const disc=p.originalPrice>p.price?Math.round((1-p.price/p.originalPrice)*100):0;
+  return(
+    <>
+    <div onClick={onClose} style={{position:'fixed',inset:0,background:'#000000aa',backdropFilter:'blur(8px)',zIndex:400}}/>
+    <div className="su" style={{position:'fixed',bottom:0,left:0,right:0,width:'100%',maxWidth:540,margin:'0 auto',maxHeight:'92svh',overflowY:'auto',overscrollBehavior:'contain',WebkitOverflowScrolling:'touch',background:'#0d0d20',borderRadius:'20px 20px 0 0',border:'1px solid #ffffff12',zIndex:401}}>
+      <div style={{width:36,height:4,background:'#ffffff18',borderRadius:2,margin:'12px auto 4px'}}/>
+      <button onClick={onClose} style={{position:'absolute',top:14,right:16,background:'#ffffff12',border:'none',borderRadius:'50%',width:30,height:30,color:'#9ca3af',fontSize:16,display:'flex',alignItems:'center',justifyContent:'center'}}>×</button>
+      <div style={{height:210,background:'#0a0a18',position:'relative',overflow:'hidden'}}>
+        {p.images?.[imgIdx]?<img src={p.images[imgIdx]} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/>
+          :<div style={{width:'100%',height:'100%',display:'flex',alignItems:'center',justifyContent:'center',fontSize:60,opacity:.12}}>🎮</div>}
+        <div style={{position:'absolute',inset:0,background:'linear-gradient(to top,#0d0d20cc,transparent 50%)'}}/>
+        {p.images?.length>1&&(
+          <div style={{position:'absolute',bottom:10,left:0,right:0,display:'flex',gap:5,justifyContent:'center'}}>
+            {p.images.map((_,i)=><div key={i} onClick={()=>setImgIdx(i)} style={{width:i===imgIdx?20:7,height:7,borderRadius:4,background:i===imgIdx?'#a855f7':'#ffffff44',cursor:'pointer',transition:'width .2s'}}/>)}
+          </div>
+        )}
+        <div style={{position:'absolute',top:12,left:12,display:'flex',gap:5}}><GChip game={p.game}/>{p.badge&&<BChip badge={p.badge}/>}</div>
+      </div>
+      <div style={{padding:'16px 18px',paddingBottom:'max(32px,env(safe-area-inset-bottom,20px))'}}>
+        <div style={{fontSize:20,fontWeight:900,color:'#fff',lineHeight:1.3,marginBottom:8}}>{p.title}</div>
+        <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:14}}>
+          <div style={{fontSize:30,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",lineHeight:1}}>&#8377;{Number(p.price).toLocaleString()}</div>
+          {disc>0&&<><span style={{fontSize:13,color:'#4b5563',textDecoration:'line-through'}}>&#8377;{Number(p.originalPrice).toLocaleString()}</span><span style={{background:'#059669',color:'#fff',fontSize:11,fontWeight:900,padding:'3px 8px',borderRadius:6}}>-{disc}%</span></>}
+        </div>
+        {p.description&&<div style={{fontSize:12,color:'#9ca3af',lineHeight:1.7,marginBottom:14,background:'#0c0c1e',borderRadius:10,padding:'12px 14px',border:'1px solid #1e1e38'}}>{p.description}</div>}
+        {p.tags&&<div style={{display:'flex',flexWrap:'wrap',gap:4,marginBottom:12}}>{p.tags.split(',').filter(Boolean).map(t=><span key={t} style={{background:GC[p.game]+'18',color:GC[p.game],fontSize:10,fontWeight:700,padding:'3px 8px',borderRadius:6}}>{t.trim()}</span>)}</div>}
+        {p.youtubeUrl&&(()=>{
+          const ytId=p.youtubeUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([\w-]{11})/)?.[1];
+          return ytId?(<div style={{marginBottom:14}}>
+            <div style={{fontSize:11,fontWeight:800,color:'#a855f7',marginBottom:8}}>🎥 Account Preview Video</div>
+            <div style={{position:'relative',paddingBottom:'56.25%',borderRadius:12,overflow:'hidden',background:'#000'}}>
+              {showVideo&&<iframe src={`https://www.youtube.com/embed/${ytId}?rel=0&modestbranding=1`} title="Account Preview" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen style={{position:'absolute',top:0,left:0,width:'100%',height:'100%',border:'none'}}/>}
+            </div>
+          </div>):null;
+        })()}
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:16}}>
+          {[[p.level,'Level','⚔️'],[p.rank,'Rank','🏆'],[p.skins,'Skins','🎨'],[p.server,'Server','🌐']].filter(([v])=>v).map(([v,l,ic])=>(
+            <div key={l} style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:10,padding:'9px 12px'}}>
+              <div style={{fontSize:9,color:'#4b5563',fontWeight:700,marginBottom:2}}>{ic} {l}</div>
+              <div style={{fontSize:13,fontWeight:800,color:'#e2e8f0'}}>{v}</div>
+            </div>
+          ))}
+        </div>
+        {!user?(
+          <div style={{background:'linear-gradient(135deg,#1e1b4b,#0f172a)',border:'1px solid #7c3aed44',borderRadius:14,padding:'20px',textAlign:'center'}}>
+            <div style={{fontSize:32,marginBottom:8}}>🔐</div>
+            <div style={{fontSize:15,fontWeight:900,color:'#fff',marginBottom:4}}>Login Required</div>
+            <div style={{fontSize:11,color:'#9ca3af',marginBottom:6,lineHeight:1.6}}>Buy karne ke liye Google se login karo</div>
+            <div style={{fontSize:10,color:'#4b5563',marginBottom:16}}>✅ Orders automatically save ho jaayenge aapke account mein</div>
+            <button onClick={doGoogleLogin} disabled={loginBusy} style={{display:'flex',alignItems:'center',gap:10,background:'#fff',border:'none',borderRadius:12,padding:'12px 20px',cursor:loginBusy?'not-allowed':'pointer',width:'100%',justifyContent:'center',opacity:loginBusy?.7:1}}>
+              {loginBusy?<span style={{display:'inline-block',width:18,height:18,border:'2px solid #7c3aed44',borderTop:'2px solid #7c3aed',borderRadius:'50%',animation:'spin .7s linear infinite'}}/>:<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M44.5 20H24v8.5h11.7C34.3 33.4 29.7 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.7 1.1 7.8 2.9l6.3-6.3C34.3 5.4 29.4 3 24 3 12.4 3 3 12.4 3 24s9.4 21 21 21c10.8 0 20.2-8.3 20.2-21 0-1.4-.1-2.7-.4-4z"/></svg>}
+              <span style={{fontWeight:800,fontSize:13,color:'#111'}}>{loginBusy?'Signing in...':'Continue with Google'}</span>
+            </button>
+          </div>
+        ):(
+          <Btn onClick={()=>{setShowVideo(false);setBuying(true);}} style={{width:'100%',padding:'15px 0',fontSize:15,borderRadius:14}}>
+            🛒 Buy Now — &#8377;{Number(p.price).toLocaleString()}
+          </Btn>
+        )}
+      </div>
+    </div>
+    {buying&&<BuyModal p={p} settings={settings} user={user} onClose={()=>{setBuying(false);onClose();}}/>}
+    </>
+  );
+}
+
+/* ── SECTION HEADER ── */
+function Sec({title,accent='#a855f7',onMore,children,pad=false}){
+  return(
+    <div style={{marginBottom:6}}>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 18px 7px'}}>
+        <div style={{fontSize:15,fontWeight:900,color:'#fff'}}>{title}</div>
+        {onMore&&<button onClick={onMore} style={{background:'transparent',border:'none',color:accent,fontSize:11,fontWeight:800}}>See all →</button>}
+      </div>
+      {pad?<div style={{padding:'0 18px'}}>{children}</div>:children}
+    </div>
+  );
+}
+
+/* ── TRUSTED PARTNERS SECTION ── */
+function TrustedPartners(){
+  const partners=[
+    {
+      name:'Free Fire MAX',
+      sub:'Official Partner',
+      color:'#ff6b35',
+      Logo:()=><FFLogo size={44}/>
+    },
+    {
+      name:'BGMI',
+      sub:'Official Partner',
+      color:'#00bfff',
+      Logo:()=><BGMILogo size={44}/>
+    },
+    {
+      name:'PhonePe',
+      sub:'Secure Payment',
+      color:'#5f259f',
+      Logo:()=>(
+        <div style={{width:44,height:44,borderRadius:12,background:'#5f259f',display:'flex',alignItems:'center',justifyContent:'center',padding:6}}>
+          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/PhonePe_Logo.png/320px-PhonePe_Logo.png" alt="PhonePe" style={{width:32,height:'auto',objectFit:'contain'}} onError={e=>e.target.style.display='none'}/>
+        </div>
+      )
+    },
+    {
+      name:'Google Pay',
+      sub:'Secure Payment',
+      color:'#4285F4',
+      Logo:()=>(
+        <div style={{width:44,height:44,borderRadius:12,background:'#fff',display:'flex',alignItems:'center',justifyContent:'center',border:'1px solid #e5e7eb',padding:5}}>
+          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/Google_Pay_Logo.svg/320px-Google_Pay_Logo.svg.png" alt="GPay" style={{width:34,height:'auto',objectFit:'contain'}} onError={e=>e.target.style.display='none'}/>
+        </div>
+      )
+    },
+    {
+      name:'UPI',
+      sub:'Instant Transfer',
+      color:'#097939',
+      Logo:()=>(
+        <div style={{width:44,height:44,borderRadius:12,background:'#fff',display:'flex',alignItems:'center',justifyContent:'center',border:'1px solid #e5e7eb',padding:5}}>
+          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/UPI-Logo-vector.svg/320px-UPI-Logo-vector.svg.png" alt="UPI" style={{width:36,height:'auto',objectFit:'contain'}} onError={e=>e.target.style.display='none'}/>
+        </div>
+      )
+    },
+    {
+      name:'Paytm',
+      sub:'Secure Payment',
+      color:'#00baf2',
+      Logo:()=>(
+        <div style={{width:44,height:44,borderRadius:12,background:'#00baf2',display:'flex',alignItems:'center',justifyContent:'center',padding:6}}>
+          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/4/42/Paytm_logo.png/320px-Paytm_logo.png" alt="Paytm" style={{width:32,height:'auto',objectFit:'contain'}} onError={e=>e.target.style.display='none'}/>
+        </div>
+      )
+    },
+  ];
+
+  return(
+    <div style={{margin:'0 0 6px'}}>
+      <div style={{padding:'14px 18px 10px',display:'flex',alignItems:'center',gap:10}}>
+        <div style={{flex:1,height:1,background:'linear-gradient(90deg,transparent,#ffffff12)'}}/>
+        <div style={{fontSize:11,fontWeight:800,color:'#4b5563',letterSpacing:1.5,textTransform:'uppercase'}}>🤝 Trusted Partners</div>
+        <div style={{flex:1,height:1,background:'linear-gradient(90deg,#ffffff12,transparent)'}}/>
+      </div>
+      <div style={{overflowX:'auto',scrollbarWidth:'none',padding:'0 18px 12px'}}>
+        <div style={{display:'flex',gap:10,minWidth:'max-content'}}>
+          {partners.map((p,i)=>(
+            <div key={i} className="fu" style={{animationDelay:`${i*60}ms`,display:'flex',flexDirection:'column',alignItems:'center',gap:6,padding:'12px 14px',background:'#0f0f24',border:`1px solid ${p.color}22`,borderRadius:14,minWidth:72,cursor:'default'}}>
+              <p.Logo/>
+              <div style={{textAlign:'center'}}>
+                <div style={{fontSize:10,fontWeight:800,color:'#e2e8f0',whiteSpace:'nowrap'}}>{p.name}</div>
+                <div style={{fontSize:8,color:'#4b5563',marginTop:1}}>{p.sub}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {/* Bottom trust line */}
+      <div style={{margin:'0 18px 10px',background:'linear-gradient(135deg,#0a1a0a,#0a0a1a)',border:'1px solid #10b98120',borderRadius:12,padding:'10px 14px',display:'flex',alignItems:'center',gap:10}}>
+        <div style={{fontSize:18}}>🔒</div>
+        <div>
+          <div style={{fontSize:11,fontWeight:800,color:'#10b981'}}>100% Verified &amp; Safe Platform</div>
+          <div style={{fontSize:10,color:'#4b5563',marginTop:1}}>Escrow protected · Admin verified · 1000+ happy buyers</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── HOME PAGE ── */
+function HomePage({products,settings,onProduct,onPage}){
+  const featured=products.filter(p=>p.featured&&p.status==='active').slice(0,8);
+  const ffIds=products.filter(p=>p.game==='freefire'&&p.type==='id'&&p.status==='active').slice(0,8);
+  const bgIds=products.filter(p=>p.game==='bgmi'&&p.type==='id'&&p.status==='active').slice(0,8);
+  const files=products.filter(p=>p.type==='file'&&p.status==='active').slice(0,4);
+
+  return(
+    <div>
+      {/* ── HERO SECTION ── */}
+      <div style={{background:'linear-gradient(160deg,#0d0520 0%,#07070f 50%,#050d1a 100%)',padding:'18px 18px 16px',position:'relative',overflow:'hidden'}}>
+        {/* background glow orbs */}
+        <div style={{position:'absolute',top:-30,left:-30,width:160,height:160,borderRadius:'50%',background:'#7c3aed18',filter:'blur(40px)',pointerEvents:'none'}}/>
+        <div style={{position:'absolute',top:-10,right:-20,width:120,height:120,borderRadius:'50%',background:'#ff6b3518',filter:'blur(35px)',pointerEvents:'none'}}/>
+
+        {/* Brand row */}
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14}}>
+          <div>
+            <div style={{fontSize:11,color:'#6b7280',fontWeight:700,marginBottom:2}}>{settings?.hero_subtitle||"India's #1 Gaming Marketplace"}</div>
+            <div style={{display:'flex',gap:8,alignItems:'center'}}>
+              <div className="trust-badge">✅ Verified Seller</div>
+              <div className="trust-badge">⚡ Instant Delivery</div>
+            </div>
+          </div>
+          <div style={{display:'flex',gap:6}}>
+            <FFLogo size={36}/>
+            <BGMILogo size={36}/>
+          </div>
+        </div>
+
+        {/* Main CTA row */}
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,marginBottom:16}}>
+          <button onClick={()=>onPage('browse')} style={{background:'linear-gradient(135deg,#7c3aed,#a855f7)',border:'none',borderRadius:14,padding:'13px 0',color:'#fff',fontWeight:800,fontSize:13,position:'relative',overflow:'hidden'}}>
+            <span style={{position:'relative',zIndex:1}}>🔍 Browse All</span>
+            <div style={{position:'absolute',inset:0,background:'linear-gradient(135deg,transparent,#ffffff10)',borderRadius:14}}/>
+          </button>
+          <button onClick={()=>onPage('sell')} style={{background:'#ffffff09',border:'1.5px solid #1e1e38',borderRadius:14,padding:'13px 0',color:'#9ca3af',fontWeight:800,fontSize:13}}>
+            📤 Sell ID
+          </button>
+        </div>
+
+        {/* Game category grid */}
+        <div style={{display:'grid',gridTemplateColumns:'repeat(2,1fr)',gap:10}}>
+          {/* Free Fire IDs */}
+          <div onClick={()=>onPage('ff')} style={{background:'linear-gradient(135deg,#ff6b3520,#ff000008)',border:'1px solid #ff6b3530',borderRadius:16,padding:'14px 12px',cursor:'pointer',position:'relative',overflow:'hidden',display:'flex',gap:10,alignItems:'center'}}>
+            <FFLogo size={40}/>
+            <div>
+              <div style={{fontSize:13,fontWeight:900,color:'#ff6b35'}}>Free Fire</div>
+              <div style={{fontSize:10,color:'#ff6b3588',fontWeight:700}}>Account IDs</div>
+              <div style={{fontSize:9,color:'#4b5563',marginTop:2}}>{products.filter(p=>p.game==='freefire'&&p.type==='id'&&p.status==='active').length} listings</div>
+            </div>
+          </div>
+
+          {/* BGMI IDs */}
+          <div onClick={()=>onPage('bgmi')} style={{background:'linear-gradient(135deg,#00bfff20,#0050a008)',border:'1px solid #00bfff30',borderRadius:16,padding:'14px 12px',cursor:'pointer',position:'relative',overflow:'hidden',display:'flex',gap:10,alignItems:'center'}}>
+            <BGMILogo size={40}/>
+            <div>
+              <div style={{fontSize:13,fontWeight:900,color:'#00bfff'}}>BGMI</div>
+              <div style={{fontSize:10,color:'#00bfff88',fontWeight:700}}>Account IDs</div>
+              <div style={{fontSize:9,color:'#4b5563',marginTop:2}}>{products.filter(p=>p.game==='bgmi'&&p.type==='id'&&p.status==='active').length} listings</div>
+            </div>
+          </div>
+
+          {/* FF Files */}
+          <div onClick={()=>onPage('fffiles')} style={{background:'linear-gradient(135deg,#f9741620,#ff000008)',border:'1px solid #f9741630',borderRadius:16,padding:'12px',cursor:'pointer',display:'flex',alignItems:'center',gap:10}}>
+            <div style={{width:40,height:40,borderRadius:12,background:'linear-gradient(135deg,#f97416,#ff6b35)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:20}}>📁</div>
+            <div>
+              <div style={{fontSize:12,fontWeight:900,color:'#f97416'}}>FF Config Files</div>
+              <div style={{fontSize:9,color:'#4b5563',marginTop:2}}>{products.filter(p=>p.game==='freefire'&&p.type==='file'&&p.status==='active').length} files</div>
+            </div>
+          </div>
+
+          {/* BGMI Files */}
+          <div onClick={()=>onPage('bgmifiles')} style={{background:'linear-gradient(135deg,#38bdf820,#0050a008)',border:'1px solid #38bdf830',borderRadius:16,padding:'12px',cursor:'pointer',display:'flex',alignItems:'center',gap:10}}>
+            <div style={{width:40,height:40,borderRadius:12,background:'linear-gradient(135deg,#38bdf8,#00bfff)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:20}}>📂</div>
+            <div>
+              <div style={{fontSize:12,fontWeight:900,color:'#38bdf8'}}>BGMI Config Files</div>
+              <div style={{fontSize:9,color:'#4b5563',marginTop:2}}>{products.filter(p=>p.game==='bgmi'&&p.type==='file'&&p.status==='active').length} files</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Featured products */}
+      {featured.length>0&&<Sec title="⭐ Featured Accounts" accent="#a855f7" onMore={()=>onPage('browse')}><div className="hs" style={{display:'flex',gap:12,overflowX:'auto',padding:'2px 18px 8px'}}>{featured.map((p,i)=><div key={p.id} style={{width:188,flexShrink:0}}><PCard p={p} onClick={onProduct} delay={i*40}/></div>)}</div></Sec>}
+
+      {/* FF IDs section */}
+      {ffIds.length>0&&(
+        <Sec title={<span style={{display:'flex',alignItems:'center',gap:7}}><FFLogo size={20}/> Free Fire MAX IDs</span>} accent="#ff6b35" onMore={()=>onPage('ff')}>
+          <div className="hs" style={{display:'flex',gap:12,overflowX:'auto',padding:'2px 18px 8px'}}>
+            {ffIds.map((p,i)=><div key={p.id} style={{width:188,flexShrink:0}}><PCard p={p} onClick={onProduct} delay={i*40}/></div>)}
+          </div>
+        </Sec>
+      )}
+
+      {/* BGMI IDs section */}
+      {bgIds.length>0&&(
+        <Sec title={<span style={{display:'flex',alignItems:'center',gap:7}}><BGMILogo size={20}/> BGMI IDs</span>} accent="#00bfff" onMore={()=>onPage('bgmi')}>
+          <div className="hs" style={{display:'flex',gap:12,overflowX:'auto',padding:'2px 18px 8px'}}>
+            {bgIds.map((p,i)=><div key={p.id} style={{width:188,flexShrink:0}}><PCard p={p} onClick={onProduct} delay={i*40}/></div>)}
+          </div>
+        </Sec>
+      )}
+
+      {files.length>0&&<Sec title="📁 Config Files" accent="#f97316" onMore={()=>onPage('fffiles')} pad><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>{files.map((p,i)=><PCard key={p.id} p={p} onClick={onProduct} delay={i*40}/>)}</div></Sec>}
+
+      {/* WHY GAMEVAULT */}
+      <div style={{margin:'16px 18px 6px',background:'linear-gradient(135deg,#0d0520,#050d1a)',borderRadius:18,padding:'18px',border:'1px solid #7c3aed22'}}>
+        <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:14}}>
+          <div style={{fontSize:16,fontWeight:900,color:'#fff'}}>🛡️ Why GameVault Pro?</div>
+          <div style={{flex:1,height:1,background:'#7c3aed22'}}/>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
+          {[
+            ['🔒','Escrow Protected','Paise hold rehta hai delivery tak','#7c3aed'],
+            ['✅','Admin Verified','Sabhi accounts personally checked','#10b981'],
+            ['🎥','Video Proof','Sellers se video proof mandatory','#f97316'],
+            ['⚡','Fast Delivery','~30 min average delivery time','#3b82f6'],
+            ['📞','24/7 Support','Telegram & WhatsApp available','#a855f7'],
+            ['🔄','Easy Refund','Problem? Full refund guaranteed','#ef4444'],
+          ].map(([ic,t,d,c])=>(
+            <div key={t} style={{background:'#ffffff05',borderRadius:12,padding:'11px 10px',border:`1px solid ${c}15`}}>
+              <div style={{fontSize:18,marginBottom:4}}>{ic}</div>
+              <div style={{fontSize:11,fontWeight:800,color:'#e2e8f0',marginBottom:2}}>{t}</div>
+              <div style={{fontSize:9,color:'#4b5563',lineHeight:1.5}}>{d}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* TRUSTED PARTNERS */}
+      <TrustedPartners/>
+
+      {/* Stats row */}
+      <div style={{margin:'0 18px 16px',display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:8}}>
+        {[['1000+','Happy Buyers','😊'],['500+','Accounts Sold','🎮'],['30 min','Avg Delivery','⚡']].map(([val,lbl,ic])=>(
+          <div key={lbl} style={{background:'#0f0f24',border:'1px solid #1e1e38',borderRadius:12,padding:'12px 8px',textAlign:'center'}}>
+            <div style={{fontSize:9,marginBottom:3}}>{ic}</div>
+            <div style={{fontSize:16,fontWeight:900,color:'#a855f7',fontFamily:"'Teko',sans-serif"}}>{val}</div>
+            <div style={{fontSize:9,color:'#4b5563',fontWeight:700}}>{lbl}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ── BROWSE PAGE ── */
+function BrowsePage({products,filter,onProduct}){
+  const [q,setQ]=useState('');const [gf,setGf]=useState('all');const [tf,setTf]=useState('all');
+  const FN={ff:p=>p.game==='freefire'&&p.type==='id',bgmi:p=>p.game==='bgmi'&&p.type==='id',fffiles:p=>p.game==='freefire'&&p.type==='file',bgmifiles:p=>p.game==='bgmi'&&p.type==='file',browse:()=>true};
+  const T={ff:'Free Fire MAX IDs',bgmi:'BGMI IDs',fffiles:'FF Config Files',bgmifiles:'BGMI Config Files',browse:'All Listings'};
+  const TC={ff:'#ff6b35',bgmi:'#00bfff',fffiles:'#f97416',bgmifiles:'#38bdf8',browse:'#a855f7'};
+  const list=products.filter(p=>p.status==='active').filter(FN[filter]||FN.browse).filter(p=>gf==='all'||p.game===gf).filter(p=>tf==='all'||p.type===tf).filter(p=>!q||p.title.toLowerCase().includes(q.toLowerCase()));
+  return(
+    <div>
+      <div style={{padding:'16px 18px 10px',display:'flex',alignItems:'center',gap:10}}>
+        {filter==='ff'&&<FFLogo size={28}/>}
+        {filter==='bgmi'&&<BGMILogo size={28}/>}
+        <div>
+          <div style={{fontSize:19,fontWeight:900,color:TC[filter]||'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5}}>{T[filter]||'Browse'}</div>
+          <div style={{fontSize:10,color:'#4b5563'}}>{list.length} listings</div>
+        </div>
+      </div>
+      <div style={{padding:'0 18px 12px',display:'flex',flexDirection:'column',gap:7}}>
+        <input value={q} onChange={e=>setQ(e.target.value)} placeholder="🔍 Search..." style={IS}/>
+        <div style={{display:'flex',gap:7}}>
+          <select value={gf} onChange={e=>setGf(e.target.value)} style={{...SS,flex:1}}><option value="all">All Games</option><option value="freefire">FF MAX</option><option value="bgmi">BGMI</option></select>
+          <select value={tf} onChange={e=>setTf(e.target.value)} style={{...SS,flex:1}}><option value="all">All Types</option><option value="id">Account IDs</option><option value="file">Config Files</option></select>
+        </div>
+      </div>
+      {list.length===0?<div style={{textAlign:'center',padding:'50px 20px'}}><div style={{fontSize:44}}>🎮</div><div style={{fontSize:14,fontWeight:800,color:'#4b5563',marginTop:10}}>No listings found</div></div>
+        :<div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12,padding:'0 18px'}}>{list.map((p,i)=><PCard key={p.id} p={p} onClick={onProduct} delay={i*35}/>)}</div>}
+      <div style={{height:10}}/>
+    </div>
+  );
+}
+
+/* ── ORDER CARD ── */
+function OrderCard({o}){
+  const SC={pending:'#f97316',payment_received:'#3b82f6',processing:'#8b5cf6',delivered:'#10b981',cancelled:'#ef4444'};
+  const SL={pending:'⏳ Pending',payment_received:'💰 Payment Received',processing:'⚙️ Processing',delivered:'✅ Delivered',cancelled:'❌ Cancelled'};
+  const num=o.orderNumber||o.order_number||'N/A';
+  const title=o.productTitle||o.product_title||'Product';
+  const price=o.productPrice||o.product_price||0;
+  const status=o.orderStatus||o.order_status||o.status||'pending';
+  const date=o.createdAt?.toDate?o.createdAt.toDate().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):o.createdAt||o.created_at?new Date(o.createdAt||o.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'';
+  return(
+    <div className="fu" style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:14,padding:'13px 15px',marginBottom:9,borderLeft:`3px solid ${SC[status]||'#374151'}`}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:7}}>
+        <div style={{fontSize:11,color:'#a855f7',fontWeight:900,fontFamily:"'Teko',sans-serif",letterSpacing:.5}}>{num}</div>
+        <span style={{background:(SC[status]||'#374151')+'22',color:SC[status]||'#9ca3af',fontSize:9,fontWeight:900,padding:'2px 8px',borderRadius:6}}>{SL[status]||status}</span>
+      </div>
+      <div style={{fontSize:13,fontWeight:800,color:'#e2e8f0',marginBottom:5,lineHeight:1.3}}>{title}</div>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+        <div style={{fontSize:17,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif"}}>&#8377;{Number(price).toLocaleString()}</div>
+        {date&&<div style={{fontSize:10,color:'#4b5563'}}>{date}</div>}
+      </div>
+      {o.adminNote&&<div style={{marginTop:8,background:'#7c3aed12',border:'1px solid #7c3aed28',borderRadius:8,padding:'7px 10px',fontSize:11,color:'#c4b5fd'}}>📝 {o.adminNote}</div>}
+    </div>
+  );
+}
+
+/* ── ORDERS PAGE ── */
+function OrdersPage({user,onPage}){
+  const [orders,setOrders]=useState([]);
+  const [busy,setBusy]=useState(false);
+  const [search,setSearch]=useState('');
+  const [fetched,setFetched]=useState(false);
+
+  const fetchFb=useCallback(async()=>{
+    if(!user)return;
+    setBusy(true);
+    try{
+      // Fetch only from backend - fast single call by UID
+      const r=await api.get('/api/orders/user/'+encodeURIComponent(user.uid));
+      if(r.success&&r.orders){
+        const all=[...r.orders];
+        all.sort((a,b)=>new Date(b.createdAt||b.created_at||0)-new Date(a.createdAt||a.created_at||0));
+        setOrders(all);
+      }
+    }catch(e){console.warn('Orders fetch failed:',e);}
+    setFetched(true);
+    setBusy(false);
+  },[user]);
+
+  useEffect(()=>{if(user)fetchFb();},[user,fetchFb]);
+
+  const filtered=orders.filter(o=>!search||(o.orderNumber||o.order_number||'').includes(search)||(o.productTitle||o.product_title||'').toLowerCase().includes(search.toLowerCase()));
+
+  if(!user)return(
+    <div style={{padding:'40px 18px',display:'flex',flexDirection:'column',alignItems:'center',textAlign:'center'}}>
+      <div style={{fontSize:48,marginBottom:12}}>📋</div>
+      <div style={{fontSize:20,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5,marginBottom:8}}>My Orders</div>
+      <div style={{fontSize:12,color:'#6b7280',marginBottom:24,lineHeight:1.8}}>Apne orders dekhne ke liye<br/>Google se login karo</div>
+      <div style={{background:'linear-gradient(135deg,#1e1b4b,#0f172a)',border:'1px solid #7c3aed44',borderRadius:16,padding:'20px',width:'100%',maxWidth:320}}>
+        <div style={{fontSize:13,fontWeight:800,color:'#fff',marginBottom:14}}>🔐 Login Required</div>
+        <Btn onClick={()=>onPage('login')} style={{width:'100%',padding:'14px 0',fontSize:14}}>
+          <svg width="18" height="18" viewBox="0 0 48 48" style={{verticalAlign:'middle',marginRight:8}}><path fill="#4285F4" d="M44.5 20H24v8.5h11.7C34.3 33.4 29.7 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.7 1.1 7.8 2.9l6.3-6.3C34.3 5.4 29.4 3 24 3 12.4 3 3 12.4 3 24s9.4 21 21 21c10.8 0 20.2-8.3 20.2-21 0-1.4-.1-2.7-.4-4z"/></svg>
+          Continue with Google
+        </Btn>
+      </div>
+    </div>
+  );
+
+  return(
+    <div style={{padding:'22px 18px'}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14}}>
+        <div style={{fontSize:20,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5}}>📋 My Orders</div>
+        <button onClick={fetchFb} style={{background:'#7c3aed18',border:'1px solid #7c3aed33',borderRadius:8,padding:'5px 12px',color:'#a855f7',fontSize:11,fontWeight:800}}>🔄 Refresh</button>
+      </div>
+      <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍 Search orders..." style={{...IS,marginBottom:12}}/>
+      {busy?<div style={{textAlign:'center',padding:40}}><Spinner size={32}/></div>
+        :!fetched?<div style={{textAlign:'center',padding:40,color:'#4b5563'}}>Loading...</div>
+        :filtered.length===0?<div style={{textAlign:'center',padding:'50px 0'}}><div style={{fontSize:44}}>📭</div><div style={{fontSize:13,fontWeight:800,color:'#4b5563',marginTop:10}}>Koi order nahi mila</div></div>
+        :filtered.map(o=><OrderCard key={o.fbId||o.id} o={o}/>)}
+    </div>
+  );
+}
+
+/* ── SELL PAGE ── */
+function SellPage({settings}){
+  return(
+    <div style={{padding:'18px 18px 20px'}}>
+      <div style={{fontSize:20,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5,marginBottom:4}}>📤 Sell Your Account</div>
+      <div style={{fontSize:12,color:'#6b7280',marginBottom:18}}>Apna account list karwao</div>
+      <div style={{background:'linear-gradient(135deg,#2d1b69,#1e3a5f)',borderRadius:20,padding:'22px 18px',textAlign:'center',marginBottom:14,border:'1px solid #7c3aed33'}}>
+        <div style={{display:'flex',justifyContent:'center',gap:12,marginBottom:14}}>
+          <FFLogo size={48}/>
+          <BGMILogo size={48}/>
+        </div>
+        <div style={{fontSize:17,fontWeight:900,color:'#fff',marginBottom:8}}>Contact Karke Sell Karo</div>
+        <div style={{fontSize:12,color:'#c4b5fd',marginBottom:18,lineHeight:1.7}}>Telegram ya WhatsApp pe account details bhejo. 24 ghante mein verify karke list kar denge.</div>
+        <div style={{display:'flex',gap:10,justifyContent:'center'}}>
+          {settings?.telegram_support&&<a href={settings.telegram_support} target="_blank" rel="noreferrer"><Btn>💬 Telegram</Btn></a>}
+          {settings?.whatsapp&&<a href={'https://wa.me/'+settings.whatsapp} target="_blank" rel="noreferrer"><Btn col="green">📱 WhatsApp</Btn></a>}
+        </div>
+      </div>
+      <div style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:14,padding:'14px'}}>
+        <div style={{fontSize:12,fontWeight:800,color:'#fff',marginBottom:10}}>Kya send karna hai:</div>
+        {['Account screenshots (level, rank, skins)','Login video proof','UID / Player ID','Expected price','Mobile number for payment'].map((item,i)=>(
+          <div key={i} style={{display:'flex',gap:10,marginBottom:9,alignItems:'flex-start'}}>
+            <div style={{width:20,height:20,borderRadius:'50%',background:'linear-gradient(135deg,#7c3aed,#a855f7)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:10,fontWeight:900,color:'#fff',flexShrink:0}}>{i+1}</div>
+            <div style={{fontSize:11,color:'#9ca3af',paddingTop:2,lineHeight:1.5}}>{item}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ── SUPPORT PAGE ── */
+function SupportPage({settings}){
+  return(
+    <div style={{padding:'18px 18px 20px'}}>
+      <div style={{fontSize:20,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5,marginBottom:18}}>💬 Support</div>
+      {[settings?.telegram_support&&{icon:'📱',title:'Telegram Support',sub:'Fastest response · Usually online',href:settings.telegram_support,col:'#3b82f6',btn:'Open'},settings?.whatsapp&&{icon:'💬',title:'WhatsApp',sub:'Chat karo · Business account',href:'https://wa.me/'+settings.whatsapp,col:'#10b981',btn:'Open'}].filter(Boolean).map((item,i)=>(
+        <a key={i} href={item.href} target="_blank" rel="noreferrer" style={{textDecoration:'none'}}>
+          <div style={{display:'flex',alignItems:'center',gap:13,background:'#0f0f22',border:'1px solid #1e1e38',borderRadius:14,padding:'13px 15px',marginBottom:9}}>
+            <div style={{width:42,height:42,borderRadius:12,background:item.col+'22',border:`1px solid ${item.col}33`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:20}}>{item.icon}</div>
+            <div style={{flex:1}}><div style={{fontSize:13,fontWeight:800,color:'#e2e8f0'}}>{item.title}</div><div style={{fontSize:10,color:'#4b5563'}}>{item.sub}</div></div>
+            <span style={{background:item.col+'22',color:item.col,fontSize:11,fontWeight:800,padding:'4px 10px',borderRadius:7}}>{item.btn}</span>
+          </div>
+        </a>
+      ))}
+      <div style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:14,padding:'14px',marginTop:6}}>
+        <div style={{fontSize:12,fontWeight:800,color:'#fff',marginBottom:10}}>❓ FAQ</div>
+        {[['Escrow kaise kaam karta hai?','Payment hold hoti hai jab tak seller deliver nahi karta. 100% safe!'],['Delivery kitne time mein?','Payment verify hone ke baad ~30 min average.'],['Problem hai toh?','Support se immediately contact karo. Buyers fully protected hain.'],['Refund milega?','Delivery na ho toh full refund guaranteed.']].map(([q,a],i)=>(
+          <div key={q} style={{marginBottom:i<3?10:0,paddingBottom:i<3?10:0,borderBottom:i<3?'1px solid #1e1e38':'none'}}>
+            <div style={{fontSize:11,fontWeight:800,color:'#e2e8f0',marginBottom:3}}>{q}</div>
+            <div style={{fontSize:11,color:'#6b7280',lineHeight:1.6}}>{a}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ── LOGIN PAGE ── */
+function LoginPage({user,onLogin,onPage}){
+  const [busy,setBusy]=useState(false);
+  const doLogin=async()=>{
+    setBusy(true);
+    try{const r=await window._fb.signInWithPopup(window._fb.auth,window._fb.provider);onLogin&&onLogin(r.user);onPage&&onPage('orders');}
+    catch(e){alert('Login failed: '+e.message);}
+    setBusy(false);
+  };
+  if(user)return(
+    <div style={{padding:'22px 18px'}}>
+      <div style={{fontSize:20,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5,marginBottom:18}}>👤 My Profile</div>
+      <div style={{background:'linear-gradient(135deg,#1e1b4b,#1a2a3a)',borderRadius:18,padding:'20px',border:'1px solid #7c3aed33',textAlign:'center',marginBottom:16}}>
+        <img src={user.photoURL||'https://ui-avatars.com/api/?name='+encodeURIComponent(user.displayName||'U')+'&background=7c3aed&color=fff'} alt="" style={{width:64,height:64,borderRadius:'50%',border:'3px solid #7c3aed',marginBottom:10,objectFit:'cover'}}/>
+        <div style={{fontSize:17,fontWeight:900,color:'#fff',marginBottom:4}}>{user.displayName||'Gamer'}</div>
+        <div style={{fontSize:11,color:'#a855f7'}}>{user.email}</div>
+      </div>
+      <Btn onClick={()=>onPage('orders')} col="ghost" style={{width:'100%',marginBottom:10,border:'1px solid #1e1e38',color:'#e2e8f0'}}>📋 My Orders</Btn>
+      <Btn onClick={async()=>{await window._fb.signOut(window._fb.auth);}} col="red" style={{width:'100%',border:'1px solid #ef444430'}}>🚪 Sign Out</Btn>
+    </div>
+  );
+  return(
+    <div style={{padding:'40px 18px',display:'flex',flexDirection:'column',alignItems:'center',minHeight:'70vh',justifyContent:'center'}}>
+      <div style={{display:'flex',gap:12,marginBottom:16}}>
+        <FFLogo size={44}/>
+        <BGMILogo size={44}/>
+      </div>
+      <div style={{fontSize:22,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:2,marginBottom:8,textAlign:'center'}}>WELCOME TO<br/><span style={{color:'#a855f7'}}>GAMEVAULT PRO</span></div>
+      <div style={{fontSize:12,color:'#6b7280',textAlign:'center',marginBottom:28,maxWidth:280,lineHeight:1.8}}>Sign in with Google to track your orders, upload ID proof, and get full account access.</div>
+      <button onClick={doLogin} disabled={busy} style={{display:'flex',alignItems:'center',gap:12,background:'#fff',border:'none',borderRadius:14,padding:'13px 22px',cursor:'pointer',width:'100%',maxWidth:320,justifyContent:'center',opacity:busy?.7:1}}>
+        {busy?<Spinner size={18}/>:<svg width="20" height="20" viewBox="0 0 48 48"><path fill="#4285F4" d="M44.5 20H24v8.5h11.7C34.3 33.4 29.7 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.7 1.1 7.8 2.9l6.3-6.3C34.3 5.4 29.4 3 24 3 12.4 3 3 12.4 3 24s9.4 21 21 21c10.8 0 20.2-8.3 20.2-21 0-1.4-.1-2.7-.4-4z"/></svg>}
+        <span style={{fontWeight:800,fontSize:14,color:'#111'}}>{busy?'Signing in...':'Continue with Google'}</span>
+      </button>
+    </div>
+  );
+}
+
+/* ── BOTTOM NAV ── */
+function BottomNav({active,onChange,user}){
+  const TABS=[
+    {id:'home',lbl:'Home',ic:a=><svg width="22" height="22" fill="none" viewBox="0 0 24 24"><path d="M3 12L12 3l9 9" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/><path d="M5 10v9a1 1 0 001 1h4v-4h4v4h4a1 1 0 001-1v-9" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>},
+    {id:'browse',lbl:'Browse',ic:a=><svg width="22" height="22" fill="none" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2"/><rect x="14" y="3" width="7" height="7" rx="2" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2"/><rect x="3" y="14" width="7" height="7" rx="2" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2"/><rect x="14" y="14" width="7" height="7" rx="2" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2"/></svg>},
+    {id:'sell',lbl:'Sell',special:true,ic:()=><svg width="22" height="22" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="#fff" strokeWidth="2.2"/><path d="M12 7v10M7 12h10" stroke="#fff" strokeWidth="2.2" strokeLinecap="round"/></svg>},
+    {id:'orders',lbl:'Orders',ic:a=><svg width="22" height="22" fill="none" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2" strokeLinecap="round"/><rect x="9" y="3" width="6" height="4" rx="1" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2"/><path d="M9 12h6M9 16h4" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2" strokeLinecap="round"/></svg>},
+    {id:'login',lbl:user?'Profile':'Login',ic:a=>user?<img src={user.photoURL||'https://ui-avatars.com/api/?name=U&background=7c3aed&color=fff'} alt="" style={{width:22,height:22,borderRadius:'50%',border:`2px solid ${a?'#a855f7':'#4b5563'}`}}/>:<svg width="22" height="22" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2" strokeLinecap="round"/></svg>},
+  ];
+  const BG=['ff','bgmi','fffiles','bgmifiles','browse'];
+  return(
+    <div style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:540,background:'#09091acc',backdropFilter:'blur(24px)',borderTop:'1px solid #ffffff0e',display:'flex',alignItems:'center',padding:'5px 6px 14px',zIndex:200}}>
+      {TABS.map(t=>{
+        const isA=t.special?false:t.id==='browse'?BG.includes(active):active===t.id;
+        return(
+          <div key={t.id} onClick={()=>onChange(t.id)} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:2,cursor:'pointer',position:'relative',padding:'3px 0'}}>
+            {t.special?<div style={{width:48,height:48,borderRadius:'50%',background:'linear-gradient(135deg,#7c3aed,#a855f7)',display:'flex',alignItems:'center',justifyContent:'center',marginTop:-24,boxShadow:'0 4px 20px #7c3aed66',border:'3px solid #09091a',animation:'glow 2.5s infinite'}}>{t.ic(isA)}</div>
+              :<div style={{width:38,height:34,borderRadius:9,display:'flex',alignItems:'center',justifyContent:'center',background:isA?'#a855f712':'transparent'}}>{t.ic(isA)}</div>}
+            <span style={{fontSize:9,fontWeight:800,color:isA||t.special?'#a855f7':'#4b5563'}}>{t.lbl}</span>
+            {isA&&!t.special&&<div style={{position:'absolute',bottom:0,width:14,height:2,borderRadius:2,background:'#a855f7'}}/>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ── ROOT APP ── */
+function App(){
+  const [products,setProducts]=useState([]);
+  const [settings,setSettings]=useState({ticker:'🔥 Loading...'});
+  const [page,setPage]=useState('home');
+  const [selected,setSelected]=useState(null);
+  const [appLoading,setAppLoading]=useState(true);
+  const [tickIdx,setTickIdx]=useState(0);
+  const [user,setUser]=useState(null);
+  const [authReady,setAuthReady]=useState(false);
+
+  useEffect(()=>{
+    const waitFb=()=>{if(!window._fb){setTimeout(waitFb,100);return;}window._fb.onAuthStateChanged(window._fb.auth,u=>{setUser(u);setAuthReady(true);});};
+    waitFb();
+  },[]);
+
+  useEffect(()=>{
+    Promise.all([api.get('/api/products?status=active'),api.get('/api/settings')])
+      .then(([pr,se])=>{if(pr.success)setProducts(pr.products);if(se.success)setSettings(se.settings);})
+      .catch(console.error)
+      .finally(()=>setAppLoading(false));
+  },[]);
+
+  useEffect(()=>{
+    if(products.length===0)return;
+    const t=setInterval(()=>setTickIdx(i=>(i+1)%products.length),4000);
+    return()=>clearInterval(t);
+  },[products.length]);
+
+  const BG=['ff','bgmi','fffiles','bgmifiles','browse'];
+  const navActive=BG.includes(page)?'browse':page;
+  useEffect(()=>{window._goLogin=()=>setPage('login');return()=>{delete window._goLogin;};},[]);
+  const ticker=products.length>0?`🔥 ${products[tickIdx]?.title} · ₹${Number(products[tickIdx]?.price||0).toLocaleString()} · ${settings?.ticker||''}`:settings?.ticker||'🔥 GameVault Pro';
+
+  if(appLoading||!authReady)return(
+    <div style={{minHeight:'100vh',background:'#07070f',display:'flex',alignItems:'center',justifyContent:'center',flexDirection:'column',gap:14}}>
+      <div style={{display:'flex',gap:12,marginBottom:8}}>
+        <FFLogo size={40}/>
+        <BGMILogo size={40}/>
+      </div>
+      <div style={{width:44,height:44,border:'3px solid #1e1e38',borderTop:'3px solid #a855f7',borderRadius:'50%',animation:'spin .8s linear infinite'}}/>
+      <div style={{fontSize:13,color:'#6b7280',fontWeight:700}}>Loading GameVault...</div>
+    </div>
+  );
+
+  return(
+    <div style={{background:'#07070f',minHeight:'100vh',maxWidth:540,margin:'0 auto',position:'relative'}}>
+      {/* Ticker */}
+      <div style={{background:'linear-gradient(90deg,#4c1d95,#5b21b6,#1d4ed8)',padding:'4px 0',fontSize:10,fontWeight:800,color:'#c4b5fd',letterSpacing:.6,overflow:'hidden',textAlign:'center',whiteSpace:'nowrap'}}>
+        <div className="ticker-inner">
+          <span>{ticker}&nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;</span>
+          <span>{ticker}&nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;</span>
+        </div>
+      </div>
+      {/* Header */}
+      <div style={{background:'#09091a',borderBottom:'1px solid #1e1e38',padding:'0 16px',height:52,display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+        <div style={{display:'flex',alignItems:'center',gap:8,cursor:'pointer'}} onClick={()=>setPage('home')}>
+          <div style={{display:'flex',gap:4}}>
+            <FFLogo size={22}/>
+            <BGMILogo size={22}/>
+          </div>
+          <div style={{fontSize:20,fontWeight:900,fontFamily:"'Teko',sans-serif",letterSpacing:2}}>
+            <span style={{color:'#a855f7'}}>GAME</span><span style={{color:'#fff'}}>VAULT</span><span style={{fontSize:9,color:'#f97316',marginLeft:4,letterSpacing:1}}>PRO</span>
+          </div>
+        </div>
+        <div style={{display:'flex',gap:7,alignItems:'center'}}>
+          {user&&<div style={{fontSize:10,color:'#6b7280',maxWidth:80,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{user.displayName?.split(' ')[0]}</div>}
+          <button onClick={()=>setPage('browse')} style={{background:'#ffffff09',border:'1px solid #1e1e38',borderRadius:8,width:32,height:32,display:'flex',alignItems:'center',justifyContent:'center',color:'#6b7280'}}>
+            <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2"/><path d="M21 21l-4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+      {/* Page content */}
+      <div style={{paddingBottom:76}}>
+        {page==='home'&&<HomePage products={products} settings={settings} onProduct={setSelected} onPage={setPage}/>}
+        {BG.includes(page)&&<BrowsePage products={products} filter={page} onProduct={setSelected}/>}
+        {page==='sell'&&<SellPage settings={settings}/>}
+        {page==='orders'&&<OrdersPage user={user} onPage={setPage}/>}
+        {page==='support'&&<SupportPage settings={settings}/>}
+        {page==='login'&&<LoginPage user={user} onLogin={u=>setUser(u)} onPage={setPage}/>}
+      </div>
+      <BottomNav active={navActive} onChange={id=>setPage(BG.includes(id)?id:id)} user={user}/>
+      {selected&&<DetailSheet p={selected} settings={settings} user={user} onClose={()=>setSelected(null)}/>}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
